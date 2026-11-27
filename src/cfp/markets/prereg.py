@@ -107,7 +107,8 @@ def listing_rules(venue: str, payload: Any) -> dict[str, tuple[str, str | None]]
     """key -> (the store's ticker, the rules text) for every contract in one archived listing.
 
     Kalshi: the key and the ticker are the market ticker, the text is `rules_primary`. Polymarket: the key
-    is the market slug, the ticker is the Yes token, the text is `description`.
+    is the market slug, the ticker is the Yes token, the text is `description`. A Polymarket market with no
+    slug is left out: its contract then shows in the report as never seen in a capture.
     """
     import json
 
@@ -119,6 +120,8 @@ def listing_rules(venue: str, payload: Any) -> dict[str, tuple[str, str | None]]
     elif venue == "polymarket":
         for event in payload:
             for market in event["markets"]:
+                if not market.get("slug"):  # cannot be matched to the appendix; it stays "never seen"
+                    continue
                 names, tokens = json.loads(market["outcomes"]), json.loads(market["clobTokenIds"])
                 out[str(market["slug"])] = (
                     str(tokens[names.index("Yes")]),

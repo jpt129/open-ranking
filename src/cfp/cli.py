@@ -49,6 +49,21 @@ def build_parser() -> argparse.ArgumentParser:
     snap.add_argument("--no-depth", action="store_true", help="skip the per-contract order books")
     hist = market_kinds.add_parser("history", help="hourly venue history for the depth-flagged events")
     hist.add_argument("--hours", type=int, default=48)
+    contest = market_kinds.add_parser(
+        "contest", help="the preregistered market contest report (needs the announced bracket)"
+    )
+    contest.add_argument("--season", type=int, required=True)
+    contest.add_argument("--out", required=True, help="folder for the report, outside the store")
+    contest.add_argument("--prereg", default="docs/PREREGISTRATION_2026.md")
+    contest.add_argument("--token", default="docs/proofs/PREREGISTRATION_2026.tsr")
+    contest.add_argument("--as-of", help="read the store as it stood at this UTC time (default: now)")
+    cover = market_kinds.add_parser(
+        "coverage", help="contracts that qualify and that fail each filter at a cutoff (counts only)"
+    )
+    cover.add_argument("--cutoff", required=True, help="ISO time with a UTC offset")
+    market_kinds.add_parser(
+        "settlement", help="archive Kalshi's settled contest contracts (read-only; run on John's word)"
+    )
 
     snapshot = commands.add_parser("snapshot", help="the games the Open Ranking scores at a cutoff")
     snapshot_build = snapshot.add_subparsers(dest="kind", metavar="<action>", required=True).add_parser(
@@ -1659,12 +1674,19 @@ def _markets(args: argparse.Namespace) -> int:
     from cfp.store.lake import Lake
 
     lake, data = Lake(args.lake), Path(args.data)
+    if args.kind in ("contest", "coverage"):
+        return _markets_contest(args)
     venues = Venues(
         kalshi=public_fetcher(lake, "kalshi", KALSHI, rate=8.0),
         gamma=public_fetcher(lake, "polymarket_gamma", POLYMARKET_GAMMA, rate=4.0),
         clob=public_fetcher(lake, "polymarket_clob", POLYMARKET_CLOB, rate=8.0),
     )
     events = load_events(data / "market_events.csv")
+    if args.kind == "settlement":
+        from cfp.markets.archive import capture_settlements
+
+        print(f"settled listings archived: {capture_settlements(venues, events)}")
+        return 0
     if args.kind == "snapshot":
         report = snapshot(lake, venues, events, data, depth=not args.no_depth)
         print(
@@ -1678,6 +1700,56 @@ def _markets(args: argparse.Namespace) -> int:
     if report.empty:
         print(f"listed events that returned no contract: {report.empty}")
     return 0 if report.clean else 1
+
+
+def _markets_contest(args: argparse.Namespace) -> int:
+    """The contest report and the coverage counts. Neither reaches a venue."""
+    from cfp.common.timeutil import require_utc, utc_now
+    from cfp.markets import archive
+    from cfp.markets.outcomes import BracketError, NotSelectionDay
+    from cfp.markets.prereg import NOT_RUN
+    from cfp.markets.report import summary
+    from cfp.markets.snapshot import load_events
+    from cfp.release.edition import canonical
+    from cfp.store.lake import Lake
+
+    lake, data = Lake(args.lake), Path(args.data)
+    if args.kind == "coverage":
+        try:
+            cutoff = require_utc(datetime.fromisoformat(args.cutoff), "--cutoff")
+        except ValueError as error:
+            print(f"refused: {error}", file=sys.stderr)
+            return 1
+        print(f"coverage at {cutoff.isoformat()}: counts only; no score is computed")
+        for (venue, event), row in archive.coverage_table(lake, cutoff).items():
+            print(f"  {venue} {event}: " + "; ".join(f"{name} {count}" for name, count in row.items()))
+        return 0
+    out = Path(args.out).resolve()
+    if any(part in ("lake", "frozen") for part in out.parts):
+        print("refused: --out must be outside the store and the frozen parameters", file=sys.stderr)
+        return 1
+    token = Path(args.token)
+    try:
+        now = require_utc(datetime.fromisoformat(args.as_of), "--as-of") if args.as_of else utc_now()
+        report = archive.contest_report(
+            lake,
+            data,
+            season=args.season,
+            prereg_text=Path(args.prereg).read_bytes(),
+            token=token.read_bytes() if token.is_file() else None,
+            events=load_events(data / "market_events.csv"),
+            now=now,
+        )
+    except (BracketError, NotSelectionDay, ValueError) as error:
+        print(f"refused: {error}", file=sys.stderr)
+        return 1
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "contest_report.json").write_bytes(canonical(report))
+    text = summary(report)
+    (out / "contest_summary.txt").write_text(text)
+    print(text, end="")
+    print(f"written: {out / 'contest_report.json'}")
+    return 1 if report["status"] == NOT_RUN else 0
 
 
 def _identity_build(args: argparse.Namespace) -> int:

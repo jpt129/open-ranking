@@ -1,0 +1,325 @@
+"""Reading the project's own archive for the contest, and the contest commands. Fixture payloads only."""
+
+from __future__ import annotations
+
+import json
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+
+from cfp import cli
+from cfp.markets.archive import capture_settlements, listing_captures, settlement_results
+from cfp.markets.snapshot import load_events, snapshot
+
+from .store_helpers import Clock, frame
+from .test_issue import release_rows
+from .test_markets import NOW, world
+
+
+def test_every_archived_listing_of_a_contest_event_is_read_back(tmp_path: Path) -> None:
+    clock = Clock(NOW)
+    lake, venues, data, _ = world(tmp_path, clock)
+    events = load_events(data / "market_events.csv")
+    snapshot(lake, venues, events, data)
+    clock.now = NOW + timedelta(hours=1)
+    snapshot(lake, venues, events, data, depth=False)
+    captures = listing_captures(lake, events)
+    assert sorted((c.venue, c.fetched_at) for c in captures) == [
+        ("kalshi", NOW),
+        ("kalshi", NOW + timedelta(hours=1)),
+        ("polymarket", NOW),
+        ("polymarket", NOW + timedelta(hours=1)),
+    ]
+    kalshi = next(c for c in captures if c.venue == "kalshi")
+    assert "events" in kalshi.payload
+    assert lake.has_raw(kalshi.raw_hash)
+    # order books and other calls in the log are not listings
+    assert all(isinstance(c.payload, dict | list) for c in captures)
+    assert listing_captures(lake, events, kalshi_status="settled") == [
+        c for c in captures if c.venue == "polymarket"
+    ]
+
+
+def test_a_listing_whose_archived_payload_is_gone_fails_loudly(tmp_path: Path) -> None:
+    clock = Clock(NOW)
+    lake, venues, data, _ = world(tmp_path, clock)
+    events = load_events(data / "market_events.csv")
+    snapshot(lake, venues, events, data, depth=False)
+    victim = listing_captures(lake, events)[0].raw_hash
+    (lake.root / "raw" / victim[:2] / victim).unlink()
+    with pytest.raises(LookupError):
+        listing_captures(lake, events)
+
+
+def test_the_settlement_capture_asks_for_settled_contracts_and_archives_the_answer(tmp_path: Path) -> None:
+    clock = Clock(NOW)
+    lake, venues, data, urls = world(tmp_path, clock)
+    events = load_events(data / "market_events.csv")
+    snapshot(lake, venues, events, data, depth=False)
+    before = len(urls)
+    assert capture_settlements(venues, events) == 1  # one Kalshi contest event in this world
+    asked = urls[before:]
+    assert len(asked) == 1
+    assert "status=settled" in asked[0]
+    assert "series_ticker=KXNCAAFPLAYOFF" in asked[0]
+    assert len(listing_captures(lake, events, kalshi_status="settled")) == 2  # that, and Polymarket's listing
+
+    # the fixture's contracts are still trading: Kalshi has nothing settled, Polymarket's are open
+    catalogue = lake.scan("market_catalogue").collect()
+    results = settlement_results(lake, events, catalogue)
+    assert results
+    assert {venue for venue, _, _ in results} == {"kalshi", "polymarket"}
+    assert set(results.values()) == {None}
+
+
+def test_no_settlement_capture_means_no_kalshi_entry(tmp_path: Path) -> None:
+    clock = Clock(NOW)
+    lake, venues, data, _ = world(tmp_path, clock)
+    events = load_events(data / "market_events.csv")
+    snapshot(lake, venues, events, data, depth=False)
+    results = settlement_results(lake, events, lake.scan("market_catalogue").collect())
+    assert {venue for venue, _, _ in results} == {"polymarket"}
+
+
+def run(tmp_path: Path, *args: str) -> int:
+    return cli.main(["--lake", str(tmp_path / "lake"), "--data", str(tmp_path / "data"), "markets", *args])
+
+
+def test_coverage_prints_counts_and_no_score(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    clock = Clock(NOW)
+    lake, venues, data, _ = world(tmp_path, clock)
+    snapshot(lake, venues, load_events(data / "market_events.csv"), data)
+    cutoff = (NOW + timedelta(minutes=10)).isoformat()
+    assert run(tmp_path, "coverage", "--cutoff", cutoff) == 0
+    out = capsys.readouterr().out
+    assert "kalshi make_playoff" in out
+    assert "polymarket make_playoff" in out
+    assert "contracts" in out
+    assert "qualifies" in out
+    assert "no score is computed" in out
+    for word in ("log loss", "Brier", "paired"):
+        assert word not in out
+    assert run(tmp_path, "coverage", "--cutoff", "2026-11-25T18:10:00") == 1  # no UTC offset
+    assert "must carry a timezone" in capsys.readouterr().err
+
+
+def test_the_contest_is_refused_without_an_announced_bracket(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    clock = Clock(NOW)
+    lake, venues, data, _ = world(tmp_path, clock)
+    snapshot(lake, venues, load_events(data / "market_events.csv"), data, depth=False)
+    root = Path(__file__).resolve().parents[2]
+    out = tmp_path / "report"
+    code = run(
+        tmp_path,
+        "contest",
+        "--season",
+        "2026",
+        "--out",
+        str(out),
+        "--prereg",
+        str(root / "docs" / "PREREGISTRATION_2026.md"),
+        "--token",
+        str(root / "docs" / "proofs" / "PREREGISTRATION_2026.tsr"),
+    )
+    assert code == 1
+    assert "refused: no bracket file" in capsys.readouterr().err
+    assert not out.exists()
+
+
+def test_an_edited_preregistration_gives_market_contest_not_run(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    clock = Clock(NOW)
+    lake, venues, data, _ = world(tmp_path, clock)
+    snapshot(lake, venues, load_events(data / "market_events.csv"), data, depth=False)
+    root = Path(__file__).resolve().parents[2]
+    edited = tmp_path / "prereg.md"
+    edited.write_bytes((root / "docs" / "PREREGISTRATION_2026.md").read_bytes() + b"\nOne more venue.\n")
+    out = tmp_path / "report"
+    code = run(
+        tmp_path,
+        "contest",
+        "--season",
+        "2026",
+        "--out",
+        str(out),
+        "--prereg",
+        str(edited),
+        "--token",
+        str(root / "docs" / "proofs" / "PREREGISTRATION_2026.tsr"),
+    )
+    assert code == 1
+    assert "market contest not run" in capsys.readouterr().out
+    report = json.loads((out / "contest_report.json").read_text())
+    assert report["status"] == "market contest not run"
+    assert "events" not in report
+
+
+def test_the_report_is_never_written_inside_the_store(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    clock = Clock(NOW)
+    world(tmp_path, clock)
+    code = run(tmp_path, "contest", "--season", "2026", "--out", str(tmp_path / "lake" / "report"))
+    assert code == 1
+    assert "outside the store" in capsys.readouterr().err
+
+
+ISSUE_2 = datetime(2026, 12, 1, 23, 0, tzinfo=UTC)
+SELECTION = datetime(2026, 12, 6, 17, 0, tzinfo=UTC)  # noon Eastern
+ND, OSU, MIAMI, TEXAS = "cfbd-87", "cfbd-194", "cfbd-2390", "cfbd-251"
+FIELD = [ND, MIAMI, TEXAS, *[f"made-{n:02d}" for n in range(4, 13)]]  # Ohio State is left out
+
+
+def made_store(tmp_path: Path) -> Path:
+    """A whole made-up store: books 12 minutes before Issue 2, one edition, a bracket, a final release."""
+    clock = Clock(ISSUE_2 - timedelta(minutes=12))
+    lake, venues, data, _ = world(tmp_path, clock)
+    snapshot(lake, venues, load_events(data / "market_events.csv"), data)
+    clock.now = SELECTION + timedelta(hours=1)
+    ranked = [*FIELD, OSU, *[f"made-{n:02d}" for n in range(14, 26)]]
+    lake.append("committee_releases", frame("committee_releases", release_rows(lake, 6, SELECTION, ranked)))
+    (data / "cfp_reveals.csv").write_text(
+        "season,release_date,show_date,show_start_et,basis,source_url,quote,notes\n"
+        "2026,2026-12-06,2026-12-06,12:00,primary,https://collegefootballplayoff.com/x,made up,\n"
+    )
+    (data / "title_games.csv").write_text(
+        "season,conference,game_date,team_a,team_b,site,site_type,basis,source_url,notes,"
+        "first_public_utc,result_url\n"
+    )
+    lines = ["season,team_id,team,seed,in_field,source_url,second_source_url,first_public_utc,notes"]
+    lines += [
+        f"2026,{team},Team {team},{seed},yes,https://collegefootballplayoff.com/news/x,"
+        "https://www.ncaa.com/news/x,2026-12-06T17:30:00+00:00,made up"
+        for seed, team in enumerate(FIELD, start=1)
+    ]
+    (data / "cfp_brackets.csv").write_text("\n".join(lines) + "\n")
+    teams = [
+        {"team_id": ND, "p_field": 0.90, "bye_paths": 5000},
+        {"team_id": OSU, "p_field": 0.10, "bye_paths": 0},
+        {"team_id": MIAMI, "p_field": 0.99, "bye_paths": 9000},
+        {"team_id": TEXAS, "p_field": 0.97, "bye_paths": 2000},
+    ]
+    edition = {
+        "edition_id": "scw-2026-r05-tminus60-e1",
+        "product": "shadow_committee_weekly",
+        "season": 2026,
+        "mode": "live",
+        "dry_run": False,
+        "supersedes": None,
+        "cutoff_utc": ISSUE_2.isoformat(),
+        "final_field_error": None,
+        "final_field": {
+            "market_contest": "eligible",
+            "conditional_on_pairings": False,
+            "paths": 10000,
+            "forecast": {"teams": teams},
+        },
+        "rank_noise": {"pairwise": {"teams": [OSU, TEXAS]}},
+    }
+    folder = lake.root / "editions" / edition["edition_id"]
+    folder.mkdir(parents=True)
+    (folder / "edition.json").write_text(json.dumps(edition))
+    return tmp_path
+
+
+def test_the_contest_command_end_to_end_on_a_made_up_store(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    made_store(tmp_path)
+    root = Path(__file__).resolve().parents[2]
+    out = tmp_path / "report"
+    code = run(
+        tmp_path,
+        "contest",
+        "--season",
+        "2026",
+        "--out",
+        str(out),
+        "--prereg",
+        str(root / "docs" / "PREREGISTRATION_2026.md"),
+        "--token",
+        str(root / "docs" / "proofs" / "PREREGISTRATION_2026.tsr"),
+        "--as-of",
+        (SELECTION + timedelta(days=1)).isoformat(),
+    )
+    text = capsys.readouterr()
+    assert code == 0, text.err
+    report = json.loads((out / "contest_report.json").read_text())
+    assert (out / "contest_summary.txt").read_text() in text.out
+    assert report["status"] == "scored"
+    assert report["preregistration"]["in_force"] is True
+    assert (report["issues"]["scored"], report["issues"]["excluded"]) == (1, 0)
+    assert len(report["issues"]["pilot_issues_with_no_edition"]) == 3
+    assert report["horizons"] == {
+        "issue1": "no scored issue",
+        "issue2": "scored",
+        "issue3_4": "no scored issue",
+    }
+    primary = report["events"]["make_playoff"]
+    # the fixture listings carry no rules text, so the Kalshi contracts the appendix lists are excluded
+    # from the first capture on; the three Polymarket books qualify
+    assert primary["venue_coverage"] == {"both": 0, "polymarket only": 3}
+    assert (primary["matched"], primary["unmatched"]) == (3, 1)  # Texas has a Kalshi contract only
+    changed = {c["contract"] for c in report["rules_text"]["changes"]}
+    assert "KXNCAAFPLAYOFF-26-ND" in changed
+    excluded = report["issues"]["scored_editions"][0]["excluded_quotes"]
+    assert {e["reason"] for e in excluded if e["venue"] == "kalshi"} == {"rules_text_changed"}
+    assert report["outcomes"]["field"][ND] == 1
+    assert OSU not in report["outcomes"]["field"]
+    assert report["outcomes"]["rules_cross_check"]["release_id"] == "cfp-2026-06"
+    assert report["outcomes"]["rules_cross_check"]["status"] == "rules not applied"  # no title game on file
+    assert report["settlement"]["kalshi"] == {"status": "settlement not captured"}
+    assert report["settlement"]["polymarket"]["status"] == "nothing settled yet"
+    assert report["bubble"]["issues"][0]["n"] == 2
+
+    # the same store read as it stood before the books were captured holds nothing to score
+    early = tmp_path / "early"
+    code = run(
+        tmp_path,
+        "contest",
+        "--season",
+        "2026",
+        "--out",
+        str(early),
+        "--prereg",
+        str(root / "docs" / "PREREGISTRATION_2026.md"),
+        "--token",
+        str(root / "docs" / "proofs" / "PREREGISTRATION_2026.tsr"),
+        "--as-of",
+        (ISSUE_2 - timedelta(hours=1)).isoformat(),
+    )
+    assert code == 1
+    assert "refused" in capsys.readouterr().err
+
+
+def test_a_store_without_the_selection_day_release_is_refused(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    made_store(tmp_path)
+    root = Path(__file__).resolve().parents[2]
+    (tmp_path / "data" / "cfp_reveals.csv").write_text(
+        "season,release_date,show_date,show_start_et,basis,source_url,quote,notes\n"
+        "2026,2026-12-06,2026-12-06,12:00,primary,https://collegefootballplayoff.com/x,made up,\n"
+        "2026,2026-12-13,2026-12-13,12:00,primary,https://collegefootballplayoff.com/x,made up,\n"
+    )
+    code = run(
+        tmp_path,
+        "contest",
+        "--season",
+        "2026",
+        "--out",
+        str(tmp_path / "report"),
+        "--prereg",
+        str(root / "docs" / "PREREGISTRATION_2026.md"),
+        "--token",
+        str(root / "docs" / "proofs" / "PREREGISTRATION_2026.tsr"),
+        "--as-of",
+        (SELECTION + timedelta(days=1)).isoformat(),
+    )
+    assert code == 1
+    assert "refused: no release revealed at 2026-12-13" in capsys.readouterr().err
+    assert not (tmp_path / "report").exists()
