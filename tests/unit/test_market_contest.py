@@ -112,3 +112,53 @@ def test_prereg_hash_precedes_first_issue() -> None:
         "status": "market contest not run",
         "reason": "the preregistration was not hashed before the first scored issue",
     }
+
+
+def test_report_is_split_by_event_and_horizon_with_venue_coverage() -> None:
+    rows = [
+        Matched("A", "make_playoff", "issue2", 0.8, {"kalshi": 0.6, "polymarket": 0.7}, True),
+        Matched("B", "make_playoff", "issue2", 0.3, {"kalshi": 0.2}, False),
+        Matched("C", "make_playoff", "issue34", 0.5, {"polymarket": 0.4}, True),
+        Matched("A", "top4_seed", "issue2", 0.4, {"polymarket": 0.5}, False),
+        Matched("D", "make_playoff", "issue2", 0.5, {}, True),
+    ]
+    out = contest(rows)
+    field = out["events"]["make_playoff"]
+    assert (field["matched"], field["unmatched"], field["units"]) == (3, 1, 3)
+    # the report states how many rows rest on one venue, and which, and how many on both
+    assert field["venue_coverage"] == {"both": 1, "kalshi only": 1, "polymarket only": 1}
+    assert set(field["horizons"]) == {"issue2", "issue34"}
+    assert field["horizons"]["issue34"]["matched"] == 1
+    assert out["events"]["top4_seed"]["venue_coverage"] == {"both": 0, "polymarket only": 1}
+    # the secondary event never enters the primary event's numbers
+    only_field = contest([r for r in rows if r.event == "make_playoff"])
+    assert field["paired"] == only_field["paired"]
+
+
+def test_contested_rows_are_those_with_the_benchmark_between_5_and_95_percent() -> None:
+    rows = [
+        Matched("A", "make_playoff", "issue2", 0.8, {"kalshi": 0.65}, True),
+        Matched("B", "make_playoff", "issue2", 0.02, {"kalshi": 0.04}, False),  # benchmark below 0.05
+        Matched("C", "make_playoff", "issue2", 0.9, {"kalshi": 0.95}, True),  # 0.95 is inside
+        Matched("D", "make_playoff", "issue2", 0.99, {"kalshi": 0.97}, True),
+    ]
+    contested = contest(rows)["events"]["make_playoff"]["contested"]
+    assert contested["n"] == 2
+    expected = ((-math.log(0.8) + math.log(0.65)) + (-math.log(0.9) + math.log(0.95))) / 2
+    assert contested["log_loss_difference"] == pytest.approx(expected)
+
+
+def test_interval_resamples_teams_with_a_recorded_seed() -> None:
+    rows = [
+        Matched(f"T{i}", "make_playoff", "issue2", 0.5 + i / 40, {"kalshi": 0.5}, i % 2 == 0)
+        for i in range(12)
+    ]
+    first = contest(rows)["events"]["make_playoff"]["interval"]
+    again = contest(rows)["events"]["make_playoff"]["interval"]
+    assert first == again  # the same seed gives the same interval
+    assert (first["seed"], first["resamples"], first["level"]) == (2026, 10000, 0.95)
+    point = contest(rows)["events"]["make_playoff"]["paired"]["log_loss_difference"]
+    assert first["low"] < point < first["high"]
+    assert "understates" in first["caveat"]
+    one = contest(rows[:1])["events"]["make_playoff"]["interval"]
+    assert one["low"] is None  # one team cannot be resampled
