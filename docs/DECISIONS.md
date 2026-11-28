@@ -1122,3 +1122,23 @@ Spec review (spec-guardian, 27 Nov) found no blocking defect in outcome sourcing
 
 Found, not changed (issue path; for the issue track): a 2024 replay edition carries notes written for 2026 ("the six-conference place", "on 2017-2025 the baseline's small field probabilities"); the Committee Gap for the 2024 Selection Day release reads "provisional" because the two-team Pac-12 has no champion on file.
 
+## 2026-11-27 (late) — Track D: John's rulings on the contest's open points (MK-01, MK-02, MK-03)
+
+John accepted the build and the rehearsals and ruled:
+
+- **Bracket rows.** For past seasons the CFP's season recap page plus NCAA.com is acceptable, with NCAA.com's publication stamps as first-public times. The file holds the field only: exactly twelve teams a season, seeds 1 to 12 once each, and every team not listed is out. An "out" row is refused. For 2026 the source is the CFP's own bracket release on the day plus a second source. 2024 and 2025 are entered in `data/cfp_brackets.csv`. This replaces the earlier format, which allowed rows for teams left out.
+- **Rules text (MK-02).** A contract is scored for an issue if the rules text in the same capture as the scored book matches the appendix hash. Once a different text is seen it is excluded from then on. Both times are printed. This replaces Claude's earlier reading (excluded from the first capture that differed, with the window flagged).
+- **Missing rules text.** Excluded for that issue only, listed as "rules text missing". Not permanent. This reverses Claude's earlier choice.
+- **Row universe (MK-01).** Confirmed. The report also gives the number of teams with a probability and no contract at either venue.
+- **Leaked editions.** Eligibility reads `label_leaked`. A leaked edition is excluded and listed only if the edition records a public source for the leak dated before its cutoff.
+- **SPEC traceability.** Rows go to the issue track through the handoff folder, not into SPEC from this branch.
+
+Choices made by Claude in carrying these out, for John to accept or change:
+
+- **"The same capture"** is the venue's last listing fetched at or before the book and no more than 30 minutes before it. Reason: a capture fetches a venue's listing and then each contract's book, and the quote rows carry no capture id. A book with no such listing is treated as rules text missing. Alternative: add a capture id to the quote rows; that changes the capture, which is running, so it was not done.
+- **"From then on"** is every issue whose cutoff is at or after the first capture that showed the different text.
+- **The leak record** is read from an optional `label_leak_source` (`url`, `first_public_utc`) in the edition. The issuer does not write it today; it writes the flag only. Until it does, a leaked edition is scored and the report says it carries the mark. Raised with the issue track.
+- The four clarifications are written out in the handoff folder (`PREREGISTRATION_2026_CLARIFICATIONS.md`) for the issue track to hash and tag. The preregistration file is unchanged.
+
+Rehearsals: the scratch stores, fits and editions are in `scratch/` (ignored by git). The seven corrected poll files Track B copied were copied from `../data-replay` into `../data-contest` and match `reports/replay/polls_copied_27nov.sha256`. A first rerun was thrown away: the calibration fit refuses an uncommitted tree, so its issues had run with no calibration file. The same was true of the 2024 issues in the first rehearsal reported to John; the figures sent then for 2024 came from editions issued before `calibration_2024.json` existed.
+
