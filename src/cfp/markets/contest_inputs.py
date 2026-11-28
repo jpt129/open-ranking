@@ -73,11 +73,32 @@ def eligibility(edition: Mapping[str, Any]) -> tuple[bool, str]:
         return False, "a rehearsal edition"
     if edition.get("supersedes"):
         return False, "a corrected edition: only the first edition of an issue counts"
+    leak = leak_source(edition)
+    if leak is not None:
+        return False, f"the release was public before the cutoff: {leak[0]} at {leak[1].isoformat()}"
     section = edition.get("final_field")
     if section is None:
         return False, str(edition.get("final_field_error") or "the field section was not delivered")
     verdict = str(section.get("market_contest"))
     return verdict == "eligible", verdict
+
+
+def leak_source(edition: Mapping[str, Any]) -> tuple[str, datetime] | None:
+    """The public source an edition records for a leak of its release, if dated before its cutoff.
+
+    An edition marked `label_leaked` is excluded only with such a record (`label_leak_source`: `url` and
+    `first_public_utc`); the mark alone does not exclude it.
+    """
+    record = edition.get("label_leak_source")
+    if not edition.get("label_leaked") or not isinstance(record, Mapping):
+        return None
+    url, when = record.get("url"), record.get("first_public_utc")
+    if not url or not when:
+        return None
+    public = datetime.fromisoformat(str(when))
+    if public.tzinfo is None:
+        raise ValueError(f"{edition.get('edition_id')}: the leak source's time has no UTC offset")
+    return (str(url), public) if public < datetime.fromisoformat(edition["cutoff_utc"]) else None
 
 
 def our_probabilities(edition: Mapping[str, Any]) -> dict[tuple[str, str], float]:

@@ -306,14 +306,16 @@ def test_the_contest_command_end_to_end_on_a_made_up_store(
         "issue3_4": "no scored issue",
     }
     primary = report["events"]["make_playoff"]
-    # the fixture listings carry no rules text, so the Kalshi contracts the appendix lists are excluded
-    # from the first capture on; the three Polymarket books qualify
+    # the Kalshi fixture listing carries no rules text, so its books cannot be shown to carry the
+    # appendix's text and are out of this issue; the three Polymarket books qualify
     assert primary["venue_coverage"] == {"both": 0, "polymarket only": 3}
     assert (primary["matched"], primary["unmatched"]) == (3, 1)  # Texas has a Kalshi contract only
-    changed = {c["contract"] for c in report["rules_text"]["changes"]}
-    assert "KXNCAAFPLAYOFF-26-ND" in changed
-    excluded = report["issues"]["scored_editions"][0]["excluded_quotes"]
-    assert {e["reason"] for e in excluded if e["venue"] == "kalshi"} == {"rules_text_changed"}
+    assert report["rules_text"]["changes"] == []
+    scored = report["issues"]["scored_editions"][0]
+    assert "kalshi:KXNCAAFPLAYOFF-26-ND" in report["rules_text"]["missing_by_issue"][scored["edition_id"]]
+    assert {e["reason"] for e in scored["excluded_quotes"] if e["venue"] == "kalshi"} == {
+        "rules text missing"
+    }
     assert report["outcomes"]["field"][ND] == 1
     assert OSU not in report["outcomes"]["field"]
     assert report["outcomes"]["rules_cross_check"]["release_id"] == "cfp-2026-06"

@@ -20,3 +20,6 @@ __pycache__/
 node_modules/
 
 .DS_Store
+
+# Track D scratch stores, fits and editions (never committed)
+scratch/

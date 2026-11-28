@@ -45,7 +45,7 @@ def line(season: int, team: str, place: int | None, **change: str) -> str:
     return ",".join(cells[name] for name in HEADER.split(","))
 
 
-def bracket_lines(season: int = 2025, out: tuple[str, ...] = ("T13",)) -> list[str]:
+def bracket_lines(season: int = 2025, out: tuple[str, ...] = ()) -> list[str]:
     return [line(season, team, seed) for seed, team in enumerate(TEAMS, start=1)] + [
         line(season, team, None) for team in out
     ]
@@ -69,7 +69,7 @@ def test_outcomes_come_from_the_announced_bracket(tmp_path: Path) -> None:
     assert not got[("T05", "top4_seed")]
     assert got[("T12", "make_playoff")]
     assert not got[("T12", "top4_seed")]
-    # listed as left out, and not listed at all: a complete bracket says both are outside the field
+    # the file holds the twelve and nobody else: every other team is outside the field
     assert not got[("T13", "make_playoff")]
     assert not got[("T13", "top4_seed")]
     assert not got[("T99", "make_playoff")]
@@ -93,17 +93,20 @@ def test_a_missing_file_or_season_is_refused(tmp_path: Path) -> None:
         ([*bracket_lines()[:11], line(2025, "T12", 11)], "seed 11 is given twice"),
         ([*bracket_lines()[:11], line(2025, "T01", 12)], "T01 is listed twice"),
         ([*bracket_lines(), line(2025, "T14", 13)], "seed 13"),
-        ([*bracket_lines(), line(2025, "T14", None, seed="5")], "outside the field with a seed"),
-        ([*bracket_lines(), line(2025, "T14", None, in_field="maybe")], "in_field"),
+        ([*bracket_lines(), line(2025, "T14", None)], "holds the field only"),
+        ([*bracket_lines()[:11], line(2025, "T12", None)], "holds the field only"),
+        ([*bracket_lines()[:11], line(2025, "T12", 12, in_field="no")], "holds the field only"),
+        ([*bracket_lines()[:11], line(2025, "T12", 12, in_field="maybe")], "holds the field only"),
+        ([*bracket_lines()[:11], line(2025, "T12", None, in_field="yes")], "no seed"),
         (
-            [*bracket_lines(), line(2025, "T14", None, source_url="http://collegefootballplayoff.com/x")],
+            [*bracket_lines()[:11], line(2025, "T12", 12, source_url="http://collegefootballplayoff.com/x")],
             "https",
         ),
-        ([*bracket_lines(), line(2025, "T14", None, source_url="https://example.com/x")], "CFP"),
-        ([*bracket_lines(), line(2025, "T14", None, second_source_url=CFP + "?again")], "second source"),
-        ([*bracket_lines(), line(2025, "T14", None, first_public_utc="2025-12-07T12:30:00")], "UTC"),
-        ([*bracket_lines(), line(2025, "T14", None, first_public_utc="2025-12-07T12:30:00-05:00")], "UTC"),
-        ([*bracket_lines(), line(2025, "", None)], "team_id"),
+        ([*bracket_lines()[:11], line(2025, "T12", 12, source_url="https://example.com/x")], "CFP"),
+        ([*bracket_lines()[:11], line(2025, "T12", 12, second_source_url=CFP + "?again")], "second source"),
+        ([*bracket_lines()[:11], line(2025, "T12", 12, first_public_utc="2025-12-07T12:30:00")], "UTC"),
+        ([*bracket_lines()[:11], line(2025, "T12", 12, first_public_utc="2025-12-07T12:30:00-05:00")], "UTC"),
+        ([*bracket_lines()[:11], line(2025, "", 12)], "team_id"),
     ],
 )
 def test_a_bracket_file_that_is_not_complete_and_sourced_is_refused(
@@ -154,7 +157,7 @@ def champions() -> dict[str, str]:
 def test_the_rules_agree_with_a_bracket_that_follows_them(tmp_path: Path) -> None:
     order = [f"T{n:02d}" for n in range(1, 26)]
     field = [*order[:10], "T20", "T24"]  # straight seeding: the two low champions take seeds 11 and 12
-    lines = [line(2025, team, seed) for seed, team in enumerate(field, start=1)] + [line(2025, "T11", None)]
+    lines = [line(2025, team, seed) for seed, team in enumerate(field, start=1)]
     bracket = announced_bracket(write(tmp_path, lines), 2025)
     report = cross_check(bracket, load_rules(2025), order, champions())
     assert report["status"] == "agrees"
@@ -197,3 +200,13 @@ def test_rules_that_cannot_be_applied_are_a_finding_too(tmp_path: Path) -> None:
     assert "champions" in report["reason"]
     assert report["findings"] == []
     assert outcomes(bracket, ["T01"])[("T01", "make_playoff")]
+
+
+def test_the_brackets_on_file_are_the_announced_twelve() -> None:
+    brackets = load_brackets(Path(__file__).resolve().parents[2] / "data" / "cfp_brackets.csv")
+    assert {season: len(b.field) for season, b in brackets.items() if season < 2026} == {2024: 12, 2025: 12}
+    seeds = {season: {seed: team for team, seed in b.field.items()} for season, b in brackets.items()}
+    assert (seeds[2024][1], seeds[2024][11], seeds[2024][12]) == ("cfbd-2483", "cfbd-2567", "cfbd-228")
+    # Tulane 11, James Madison 12, Notre Dame outside
+    assert (seeds[2025][11], seeds[2025][12]) == ("cfbd-2655", "cfbd-256")
+    assert "cfbd-87" not in brackets[2025].field

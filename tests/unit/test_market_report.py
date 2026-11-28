@@ -11,7 +11,7 @@ import polars as pl
 import pytest
 
 from cfp.markets.outcomes import Bracket, announced_bracket
-from cfp.markets.prereg import NOT_RUN, RulesChange
+from cfp.markets.prereg import NOT_RUN, Reading, RulesChange
 from cfp.markets.report import HORIZONS, build, summary
 
 ISSUE = {
@@ -301,19 +301,9 @@ def test_a_contract_whose_rules_text_changed_is_excluded_from_the_next_issue_on(
             "first_seen_utc": between.isoformat(),
             "raw_hash": "cd" * 32,
             "found_sha256": "ef" * 32,
-            "what": "the rules text differs",
             "excluded_from": ["scw-2026-i3-e1"],
-            "scored_inside_the_window": [],
         }
     ]
-    # a cutoff after the last capture that matched and before the change showed is scored, and flagged
-    straddling = RulesChange(
-        "kalshi", "make_playoff", "K-A", "K-A", "Team A", ISSUE[2] - HOUR, ISSUE[2] + HOUR, "cd" * 32, None
-    )
-    flagged = made(tmp_path, changes=[straddling])["rules_text"]["changes"][0]
-    assert flagged["scored_inside_the_window"] == ["scw-2026-i2-e1"]
-    assert flagged["excluded_from"] == ["scw-2026-i3-e1"]
-    assert flagged["what"] == "the rules text is missing"
     assert report["rules_text"]["captures_read"] == 9
     assert made(tmp_path)["rules_text"]["changes"] == []
 
@@ -424,3 +414,75 @@ def test_the_contested_and_brier_differences_carry_intervals(tmp_path: Path) -> 
     assert primary["contested"]["interval"]["low"] <= primary["contested"]["log_loss_difference"]
     assert primary["brier_interval"]["low"] <= primary["paired"]["brier_difference"]
     assert primary["paired"]["brier_difference"] <= primary["brier_interval"]["high"]
+
+
+def readings(**states: str) -> dict[tuple[str, str], list[Reading]]:
+    """A listing two minutes before every book; `states` names a contract's state as "<ticker>@<issue>"."""
+    found: dict[tuple[str, str], list[Reading]] = {}
+    for row in quotes().iter_rows(named=True):
+        issue = next(n for n, cutoff in ISSUE.items() if timedelta(0) <= cutoff - row["ts_utc"] < HOUR)
+        state = states.get(f"{row['ticker'].replace('-', '_')}_at_{issue}", "same")
+        at = row["ts_utc"] - timedelta(minutes=2)
+        found.setdefault((row["venue"], row["ticker"]), []).append(Reading(at, state, "aa" * 32))
+    return found
+
+
+def test_a_book_is_scored_only_with_matching_rules_text_in_its_own_capture(tmp_path: Path) -> None:
+    same = made(tmp_path, readings=readings())
+    assert same["events"] == made(tmp_path)["events"]
+    assert same["rules_text"]["missing_by_issue"] == {"scw-2026-i2-e1": [], "scw-2026-i3-e1": []}
+
+    # K-A's text is missing in the capture before Issue 2 and back before Issue 3: out of Issue 2 only
+    report = made(tmp_path, readings=readings(K_A_at_2="missing"))
+    by_issue = {i["edition_id"]: i for i in report["issues"]["scored_editions"]}
+    two = {(e["venue"], e["team_id"], e["event"]): e for e in by_issue["scw-2026-i2-e1"]["excluded_quotes"]}
+    assert two[("kalshi", "A", "make_playoff")]["reason"] == "rules text missing"
+    three = {(e["venue"], e["team_id"], e["event"]) for e in by_issue["scw-2026-i3-e1"]["excluded_quotes"]}
+    assert ("kalshi", "A", "make_playoff") not in three
+    assert report["rules_text"]["missing_by_issue"] == {
+        "scw-2026-i2-e1": ["kalshi:K-A"],
+        "scw-2026-i3-e1": [],
+    }
+    assert report["rules_text"]["changes"] == []
+    primary = report["events"]["make_playoff"]["horizons"]
+    assert primary["issue2"]["venue_coverage"] == {"both": 0, "kalshi only": 2, "polymarket only": 1}
+    assert primary["issue3_4"]["venue_coverage"]["both"] == 1
+    assert "rules text missing: 1" in summary(report)
+
+    # a book with no listing in its own capture cannot be shown to carry the same text
+    bare = readings()
+    bare[("polymarket", "P-A")] = [r for r in bare[("polymarket", "P-A")] if r.at > ISSUE[2]]
+    alone = made(tmp_path, readings=bare)
+    assert alone["rules_text"]["missing_by_issue"]["scw-2026-i2-e1"] == ["polymarket:P-A"]
+
+
+def test_a_leaked_edition_is_excluded_only_with_a_dated_public_source(tmp_path: Path) -> None:
+    source = {"url": "https://example.com/leak", "first_public_utc": (ISSUE[2] - HOUR).isoformat()}
+    leaked = editions()
+    leaked[1] |= {"label_leaked": True, "label_leak_source": source}
+    report = made(tmp_path, editions=leaked)
+    assert (report["issues"]["scored"], report["issues"]["excluded"]) == (1, 3)
+    reasons = {i["edition_id"]: i["reason"] for i in report["issues"]["excluded_issues"]}
+    assert reasons["scw-2026-i2-e1"] == (
+        f"the release was public before the cutoff: https://example.com/leak at {source['first_public_utc']}"
+    )
+    # the flag alone, or a source dated at or after the cutoff, does not exclude; the flag is printed
+    for record in (None, source | {"first_public_utc": ISSUE[2].isoformat()}, {"url": "https://example.com"}):
+        unproven = editions()
+        unproven[1] |= {"label_leaked": True, "label_leak_source": record}
+        report = made(tmp_path, editions=unproven)
+        assert report["issues"]["scored"] == 2
+        assert report["issues"]["scored_editions"][0]["label_leaked_with_no_dated_public_source"] is True
+        assert "marked as leaked, with no public source dated before its cutoff" in summary(report)
+    assert made(tmp_path)["issues"]["scored_editions"][0]["label_leaked_with_no_dated_public_source"] is False
+
+
+def test_teams_with_a_probability_and_no_contract_are_counted(tmp_path: Path) -> None:
+    report = made(tmp_path)
+    two = report["issues"]["scored_editions"][0]
+    # the edition gives A, B, C and E a probability; E has no contract at either venue
+    assert two["teams_with_a_probability_and_no_contract"] == {
+        "make_playoff": {"count": 1, "teams": ["E"]},
+        "top4_seed": {"count": 2, "teams": ["C", "E"]},
+    }
+    assert "with a probability and no contract at either venue" in summary(report)

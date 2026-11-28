@@ -201,9 +201,9 @@ def contest_report(
         )
     catalogue = lake.as_of("market_catalogue", now, "live", season=season).frame
     quotes = lake.as_of("market_quotes", now, "live", season=season).frame
-    changes, read = preregistration.rules_changes(
-        listing_captures(lake, events, until=now), preregistration.appendix(prereg_text.decode())
-    )
+    captures = listing_captures(lake, events, until=now)
+    appendix = preregistration.appendix(prereg_text.decode())
+    changes, read = preregistration.rules_changes(captures, appendix)
     listed = {(venue, ticker) for venue, ticker in read.pop("appendix_tickers")}
     return build(
         editions=_editions(lake, now),
@@ -217,6 +217,7 @@ def contest_report(
         cross=cross,
         listed=listed,
         as_of=now,
+        readings=preregistration.rules_readings(captures, appendix),
     )
 
 

@@ -88,14 +88,14 @@ def _row(row: Mapping[str, str], where: str) -> tuple[int, Announced]:
     team_id = (row["team_id"] or "").strip()
     if not team_id:
         raise BracketError(f"{where}: a row needs a team_id")
-    listed = (row["in_field"] or "").strip().lower()
-    if listed not in ("yes", "no"):
-        raise BracketError(f"{where}: in_field must be yes or no; got {row['in_field']!r}")
+    if (row["in_field"] or "").strip().lower() != "yes":
+        raise BracketError(
+            f"{where}: the file holds the field only, every row with in_field yes and a seed; every "
+            f"team not listed is outside the field (got in_field {row['in_field']!r} for {team_id})"
+        )
     seed_text = (row["seed"] or "").strip()
-    if listed == "no" and seed_text:
-        raise BracketError(f"{where}: {team_id} is outside the field with a seed")
-    if listed == "yes" and not seed_text.isdigit():
-        raise BracketError(f"{where}: {team_id} is in the field and needs a seed")
+    if not seed_text.isdigit():
+        raise BracketError(f"{where}: {team_id} has no seed")
     first, second = row["source_url"].strip(), row["second_source_url"].strip()
     if not first.startswith("https://") or not second.startswith("https://"):
         raise BracketError(f"{where}: both sources must be https addresses")

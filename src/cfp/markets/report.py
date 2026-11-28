@@ -26,12 +26,13 @@ from cfp.markets.contest_inputs import (
     venue_quotes,
 )
 from cfp.markets.outcomes import Bracket, outcomes
-from cfp.markets.prereg import NOT_RUN, RulesChange, excluded_at
+from cfp.markets.prereg import NOT_RUN, Reading, RulesChange, excluded_at, rules_at
 from cfp.markets.settlement import compare
 
 PRODUCT: Final = "shadow_committee_weekly"
 VENUES: Final = ("kalshi", "polymarket")
 HORIZONS: Final = ("issue1", "issue2", "issue3_4")
+MISSING: Final = "rules text missing"
 BUBBLE_LABEL: Final = (
     "descriptive: the cohort is about ten teams per issue (SPEC VT-12, frozen at issue and recorded in the "
     "edition); no conclusion is drawn from it"
@@ -123,6 +124,7 @@ def build(
     cross: Mapping[str, Any] | None = None,
     listed: Collection[tuple[str, str]] | None = None,
     as_of: datetime | None = None,
+    readings: Mapping[tuple[str, str], Sequence[Reading]] | None = None,
 ) -> dict[str, Any]:
     """The contest report for the bracket's season.
 
@@ -130,6 +132,8 @@ def build(
     contest not run" and holds no score. `editions` are edition documents as issued; those of another
     season or product are not this contest's and are left out. `listed` is the appendix's contracts as
     (venue, store ticker): with it, a contract the appendix does not list is left out and named.
+    `readings` is what each archived listing showed of each contract's rules text: with it, a book counts
+    only if the listing in its own capture carried the appendix's text.
     """
     if not prereg.get("in_force"):
         return {"status": NOT_RUN, "reason": prereg.get("reason"), "preregistration": dict(prereg)}
@@ -167,6 +171,7 @@ def build(
     by_cutoff: dict[datetime, str] = {}
     on_file: set[datetime] = set()
     without: dict[str, int] = {}
+    missing: dict[str, list[str]] = {}
     for edition in mine:
         cutoff = datetime.fromisoformat(edition["cutoff_utc"])
         entry = {"edition_id": edition.get("edition_id"), "cutoff_utc": cutoff.isoformat()}
@@ -188,18 +193,46 @@ def build(
             continue
         by_cutoff[cutoff] = str(edition.get("edition_id"))
         barred = excluded_at(changes, cutoff)
+        books = _books(quotes, key_of, cutoff)
+        blank: dict[tuple[str, str], Reading | None] = {}
+        if readings is not None:
+            for held in books:
+                contract = (held["venue"], held["ticker"])
+                reading = rules_at(readings, contract, datetime.fromisoformat(held["ts"]))
+                held["rules_text_in_this_capture"] = reading.state if reading else "no listing"
+                if contract not in barred and (reading is None or reading.state != "same"):
+                    blank[contract] = reading
+        out_of_it = [*barred, *blank]
         kept = quotes.filter(
-            ~pl.struct("venue", "ticker").is_in([{"venue": v, "ticker": t} for v, t in barred])
-            if barred
+            ~pl.struct("venue", "ticker").is_in([{"venue": v, "ticker": t} for v, t in out_of_it])
+            if out_of_it
             else pl.lit(True)
         )
         found, detail = matched_rows(edition, venue_quotes(kept, contracts), known)
         barred_keys = {key_of[k]: change for k, change in barred.items() if k in key_of}
+        blank_keys = {key_of[k]: reading for k, reading in blank.items()}
         for out in detail["excluded_quotes"]:
-            change = barred_keys.get((out["venue"], out["team_id"], out["event"]))
+            key = (out["venue"], out["team_id"], out["event"])
+            change = barred_keys.get(key)
             if change is not None:
                 out["reason"] = "rules_text_changed"
+                out["rules_last_same_utc"] = change.last_same.isoformat() if change.last_same else None
                 out["rules_first_seen_utc"] = change.first_seen.isoformat()
+            elif key in blank_keys:
+                seen = blank_keys[key]
+                out["reason"] = MISSING
+                out["listing_utc"] = seen.at.isoformat() if seen else None
+                out["listing_raw_hash"] = seen.raw_hash if seen else None
+        missing[str(edition.get("edition_id"))] = sorted(f"{v}:{t}" for v, t in blank)
+        with_contract = {(team, event) for _, team, event in key_of.values()}
+        alone = {
+            name: sorted(team for team, event in our_probabilities(edition) if event == name)
+            for name in EVENTS.values()
+        }
+        alone = {
+            name: [team for team in teams if (team, name) not in with_contract]
+            for name, teams in alone.items()
+        }
         for lacking in detail["no_probability"]:
             without[lacking["event"]] = without.get(lacking["event"], 0) + 1
         ours = our_probabilities(edition)
@@ -222,7 +255,15 @@ def build(
         scored.append(
             entry
             | detail
-            | {"published_totals": totals, "rows": table, "books": _books(quotes, key_of, cutoff)}
+            | {
+                "published_totals": totals,
+                "teams_with_a_probability_and_no_contract": {
+                    name: {"count": len(teams), "teams": teams} for name, teams in sorted(alone.items())
+                },
+                "label_leaked_with_no_dated_public_source": bool(edition.get("label_leaked")),
+                "rows": table,
+                "books": books,
+            }
         )
         rows.extend(found)
         bubble.append(_bubble(edition, found, bracket.field))
@@ -254,14 +295,7 @@ def build(
             "first_seen_utc": c.first_seen.isoformat(),
             "raw_hash": c.raw_hash,
             "found_sha256": c.found_sha256,
-            "what": "the rules text is missing" if c.found_sha256 is None else "the rules text differs",
             "excluded_from": [name for cutoff, name in sorted(by_cutoff.items()) if c.first_seen <= cutoff],
-            # scored on a book taken after the last capture that still matched and before the change showed
-            "scored_inside_the_window": [
-                name
-                for cutoff, name in sorted(by_cutoff.items())
-                if cutoff < c.first_seen and (c.last_same is None or c.last_same < cutoff)
-            ],
         }
         for c in changes
     ]
@@ -287,7 +321,15 @@ def build(
             "not_in_the_appendix": unlisted,
         },
         "bubble": {"label": BUBBLE_LABEL, "issues": bubble},
-        "rules_text": dict(rules_summary or {}) | {"changes": changed},
+        "rules_text": dict(rules_summary or {})
+        | {
+            "rule": "a book is scored only if the listing in its own capture carries the appendix's rules "
+            "text; a contract whose text was seen to differ is excluded from then on; a text that is "
+            "missing costs that issue only",
+            "checked_per_capture": readings is not None,
+            "changes": changed,
+            "missing_by_issue": missing,
+        },
         "settlement": compare(settlements or {}, known, venues=VENUES),
         "outcomes": {
             "source": "the bracket the committee announced (data/cfp_brackets.csv)",
@@ -368,6 +410,16 @@ def summary(report: Mapping[str, Any]) -> str:
             f"{_level(totals['p_field'], 4)} (field) and {_level(totals['p_top4_seed'], 4)} (top-four seed) "
             f"over {totals['teams']} teams"
         )
+        for name, lone in i["teams_with_a_probability_and_no_contract"].items():
+            lines.append(
+                f"    {name}: {lone['count']} team(s) with a probability and no contract at either venue "
+                f"(not rows)"
+            )
+        if i["label_leaked_with_no_dated_public_source"]:
+            lines.append(
+                "    this edition is marked as leaked, with no public source dated before its cutoff on "
+                "record: scored"
+            )
     lines += [
         f"  excluded: the issue at {i['cutoff_utc']} ({i['edition_id'] or 'no edition'}): {i['reason']}"
         for i in issues["excluded_issues"]
@@ -403,11 +455,12 @@ def summary(report: Mapping[str, Any]) -> str:
     if unseen:
         lines.append(f"  listed in the appendix and never seen in an archived listing: {len(unseen)}")
     lines += [
-        f"  {c['venue']} {c['contract']}: {c['what']}; last the same {c['last_same_utc']}; first seen "
-        f"{c['first_seen_utc']}; excluded from {c['excluded_from']}; scored inside that window: "
-        f"{c['scored_inside_the_window']}"
+        f"  {c['venue']} {c['contract']}: last the same {c['last_same_utc']}; first seen to differ "
+        f"{c['first_seen_utc']}; excluded from {c['excluded_from']}"
         for c in changes
     ]
+    for name, gone in report["rules_text"]["missing_by_issue"].items():
+        lines.append(f"  {name}: {MISSING}: {len(gone)}{' (' + ', '.join(gone) + ')' if gone else ''}")
     gone = report["rules_text"].get("contracts_gone_from_the_latest_listings") or []
     if gone:
         lines.append(f"  no longer in a venue's latest listing: {len(gone)}")

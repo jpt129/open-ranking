@@ -20,7 +20,9 @@ from cfp.markets.prereg import (
     appendix,
     excluded_at,
     listing_rules,
+    rules_at,
     rules_changes,
+    rules_readings,
     verify,
 )
 
@@ -220,31 +222,36 @@ def test_a_changed_rules_text_is_found_at_its_first_capture_and_excluded_from_th
         capture("kalshi", 2, kalshi(edited)),
         capture("kalshi", 4, kalshi(dict(K_RULES))),  # changed back: still excluded from the change onward
         capture("polymarket", 0, polymarket(P_RULES)),
-        capture("polymarket", 1, polymarket(None)),  # the text is gone: it can no longer be shown the same
+        capture("polymarket", 1, polymarket(None)),  # the text is gone for one capture: not a change
+        capture("polymarket", 2, polymarket(P_RULES)),
     ]
     changes, summary = rules_changes(captures, appendix(MADE_APPENDIX))
-    assert [(c.venue, c.key) for c in changes] == [("kalshi", "K-B"), ("polymarket", "will-a-be-top-four")]
-    kb, poly = changes
+    assert [(c.venue, c.key) for c in changes] == [("kalshi", "K-B")]
+    (kb,) = changes
     assert kb.last_same == START + timedelta(hours=1)
     assert kb.first_seen == START + timedelta(hours=2)
     assert kb.found_sha256 == sha(edited["K-B"])
     assert kb.raw_hash == sha("kalshi2")
     assert kb.event == "make_playoff"
-    assert poly.ticker == "222"
-    assert poly.found_sha256 is None
-    assert poly.first_seen == START + timedelta(hours=1)
-    assert summary["captures_read"] == 7
+    assert summary["captures_read"] == 8
+    assert summary["readings_with_no_rules_text"] == 1
     # an issue whose cutoff is before the change keeps the contract; one at or after it does not
-    assert excluded_at(changes, START + timedelta(hours=1, minutes=30)) == {("polymarket", "222"): poly}
-    assert excluded_at(changes, START + timedelta(hours=2)) == {
-        ("kalshi", "K-B"): kb,
-        ("polymarket", "222"): poly,
-    }
-    assert excluded_at(changes, START + timedelta(hours=30)).keys() == {
-        ("kalshi", "K-B"),
-        ("polymarket", "222"),
-    }
-    assert excluded_at(changes, START) == {}
+    assert excluded_at(changes, START + timedelta(hours=1, minutes=30)) == {}
+    assert excluded_at(changes, START + timedelta(hours=2)) == {("kalshi", "K-B"): kb}
+    assert excluded_at(changes, START + timedelta(hours=30)).keys() == {("kalshi", "K-B")}
+
+    # the text in the same capture as a book: the venue's last listing at or before it, minutes earlier
+    read = rules_readings(captures, appendix(MADE_APPENDIX))
+    minute = timedelta(minutes=1)
+    assert [r.state for r in read[("kalshi", "K-B")]] == ["same", "same", "differs", "differs", "same"]
+    assert [r.state for r in read[("polymarket", "222")]] == ["same", "missing", "same"]
+    assert rules_at(read, ("polymarket", "222"), START + minute).state == "same"
+    gone = rules_at(read, ("polymarket", "222"), START + timedelta(hours=1) + minute)
+    assert (gone.state, gone.at, gone.raw_hash) == ("missing", START + timedelta(hours=1), sha("polymarket1"))
+    assert rules_at(read, ("polymarket", "222"), START + timedelta(hours=2) + minute).state == "same"
+    assert rules_at(read, ("polymarket", "222"), START - minute) is None  # no capture yet
+    assert rules_at(read, ("polymarket", "222"), START + timedelta(hours=5)) is None  # not the same capture
+    assert rules_at(read, ("kalshi", "K-NEVER"), START + minute) is None
 
 
 def test_a_contract_a_capture_stops_listing_is_not_a_change() -> None:

@@ -5,8 +5,9 @@ hash, and the token's time is before the first scored issue's cutoff. All of tha
 file and the token by `cfp.common.timestamp`, which says what it does not check.
 
 The appendix gives a hash of each contract's rules text as captured. Every listing the project archives
-carries that text, so each capture is hashed again and the first one that differs is reported; the contract
-is excluded from the first issue after that.
+carries that text, so each capture is hashed again. A book is scored only if the listing in its own capture
+carries the appendix's text; the first capture that shows a different text is reported and the contract is
+excluded from then on; a text that is missing costs the contract that issue only.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from cfp.common.timestamp import UNCHECKED, TokenError, token_info
 SHA256_2026: Final = "6ff0dafbcde6dd571124b30f195a6858e5a00c2d567851330bcefe83971ae412"
 NOT_RUN: Final = "market contest not run"
 GONE_AFTER: Final = timedelta(minutes=30)
+SAME_CAPTURE: Final = timedelta(minutes=30)
 
 
 def verify(
@@ -153,7 +155,16 @@ class RulesChange:
     last_same: datetime | None  # the last capture whose text still matched the appendix
     first_seen: datetime  # the first capture whose text differed
     raw_hash: str  # of that capture's archived payload
-    found_sha256: str | None  # None: the capture carried no rules text for the contract
+    found_sha256: str
+
+
+@dataclass(frozen=True)
+class Reading:
+    """One capture's rules text for one contract: "same" as the appendix, "differs" or "missing"."""
+
+    at: datetime
+    state: str
+    raw_hash: str
 
 
 def rules_changes(
@@ -161,8 +172,9 @@ def rules_changes(
 ) -> tuple[list[RulesChange], dict[str, Any]]:
     """The first capture at which each contract's rules text differs from the appendix, and what was read.
 
-    A contract that a capture does not list (a venue stops listing a closed contract) is not a change. A
-    listed contract with no rules text is one: the text can no longer be shown to be the same.
+    A contract that a capture does not list (a venue stops listing a closed contract) is not a change, and
+    neither is a listed contract with no rules text: that costs the contract the issue scored on that
+    capture and no other (`rules_at`).
     """
     last_same: dict[tuple[str, str], datetime] = {}
     changed: dict[tuple[str, str], RulesChange] = {}
@@ -171,6 +183,7 @@ def rules_changes(
     last_seen: dict[tuple[str, str], datetime] = {}
     latest: dict[str, datetime] = {}
     count = 0
+    blank = 0
     for capture in sorted(captures, key=lambda c: (c.fetched_at, c.venue, c.raw_hash)):
         count += 1
         present = listing_rules(capture.venue, capture.payload)
@@ -185,7 +198,10 @@ def rules_changes(
             last_seen[where] = capture.fetched_at
             if where in changed:
                 continue
-            found = None if text is None else sha256_hex(text.encode())
+            if text is None:
+                blank += 1
+                continue
+            found = sha256_hex(text.encode())
             if found == entry.sha256:
                 last_same[where] = capture.fetched_at
                 continue
@@ -204,6 +220,7 @@ def rules_changes(
         "captures_read": count,
         "contracts_listed": len(listed),
         "contracts_seen": len(seen),
+        "readings_with_no_rules_text": blank,
         "contracts_never_seen": sorted(f"{v}:{k}" for v, k in set(listed) - set(seen)),
         # a venue's events are listed by separate calls of one capture, minutes apart at most
         "contracts_gone_from_the_latest_listings": sorted(
@@ -221,7 +238,46 @@ def rules_changes(
 def excluded_at(changes: Sequence[RulesChange], cutoff: datetime) -> dict[tuple[str, str], RulesChange]:
     """(venue, store ticker) -> the change, for contracts excluded from an issue with this cutoff.
 
-    A contract is excluded from the first issue after its change onward: every issue whose cutoff is at or
-    after the capture that first showed the changed text.
+    Once a different text is seen the contract is excluded from then on: from every issue whose cutoff is
+    at or after the capture that first showed it, whatever later captures show.
     """
     return {(c.venue, c.ticker): c for c in changes if c.first_seen <= cutoff}
+
+
+def rules_readings(
+    captures: Iterable[Capture], listed: Mapping[tuple[str, str], Listed]
+) -> dict[tuple[str, str], list[Reading]]:
+    """(venue, store ticker) -> what each capture that listed the contract showed, oldest first."""
+    found: dict[tuple[str, str], list[Reading]] = {}
+    for capture in sorted(captures, key=lambda c: (c.fetched_at, c.venue, c.raw_hash)):
+        for key, (ticker, text) in listing_rules(capture.venue, capture.payload).items():
+            entry = listed.get((capture.venue, key))
+            if entry is None:
+                continue
+            if text is None:
+                state = "missing"
+            else:
+                state = "same" if sha256_hex(text.encode()) == entry.sha256 else "differs"
+            found.setdefault((capture.venue, ticker), []).append(
+                Reading(capture.fetched_at, state, capture.raw_hash)
+            )
+    return found
+
+
+def rules_at(
+    readings: Mapping[tuple[str, str], Sequence[Reading]], contract: tuple[str, str], book: datetime
+) -> Reading | None:
+    """The reading in the same capture as a book taken at `book`.
+
+    A capture lists a venue's contracts and then fetches each one's book, so the book's listing is the
+    venue's last one at or before the book and no more than `SAME_CAPTURE` before it. None when there is no
+    such listing: the book's rules text cannot be shown.
+    """
+    held = None
+    for reading in readings.get(contract, ()):
+        if reading.at > book:
+            break
+        held = reading
+    if held is None or book - held.at > SAME_CAPTURE:
+        return None
+    return held
