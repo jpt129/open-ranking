@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Final
 
 from cfp.common.hashing import sha256_hex
@@ -22,6 +22,7 @@ from cfp.common.timestamp import UNCHECKED, TokenError, token_info
 
 SHA256_2026: Final = "6ff0dafbcde6dd571124b30f195a6858e5a00c2d567851330bcefe83971ae412"
 NOT_RUN: Final = "market contest not run"
+GONE_AFTER: Final = timedelta(minutes=30)
 
 
 def verify(
@@ -49,8 +50,8 @@ def verify(
     if covered != digest:
         return out | {"reason": "the timestamp token covers another hash"}
     if not at < first_cutoff:
-        return out | {"reason": "the hash was not posted before the first scored issue's cutoff"}
-    return out | {"in_force": True, "reason": "hashed and timestamped before the first scored issue's cutoff"}
+        return out | {"reason": "the hash was not posted before the first issue's cutoff"}
+    return out | {"in_force": True, "reason": "hashed and timestamped before the first issue's cutoff"}
 
 
 # --- the appendix and the rules text ----------------------------------------------------------------
@@ -166,15 +167,22 @@ def rules_changes(
     last_same: dict[tuple[str, str], datetime] = {}
     changed: dict[tuple[str, str], RulesChange] = {}
     seen: dict[tuple[str, str], int] = {}
+    tickers: dict[tuple[str, str], tuple[str, str]] = {}  # (venue, store ticker) -> (venue, appendix key)
+    last_seen: dict[tuple[str, str], datetime] = {}
+    latest: dict[str, datetime] = {}
     count = 0
     for capture in sorted(captures, key=lambda c: (c.fetched_at, c.venue, c.raw_hash)):
         count += 1
-        for key, (ticker, text) in listing_rules(capture.venue, capture.payload).items():
+        present = listing_rules(capture.venue, capture.payload)
+        latest[capture.venue] = capture.fetched_at
+        for key, (ticker, text) in present.items():
             entry = listed.get((capture.venue, key))
             if entry is None:
                 continue
             where = (capture.venue, key)
             seen[where] = seen.get(where, 0) + 1
+            tickers[(capture.venue, ticker)] = where
+            last_seen[where] = capture.fetched_at
             if where in changed:
                 continue
             found = None if text is None else sha256_hex(text.encode())
@@ -197,8 +205,15 @@ def rules_changes(
         "contracts_listed": len(listed),
         "contracts_seen": len(seen),
         "contracts_never_seen": sorted(f"{v}:{k}" for v, k in set(listed) - set(seen)),
-        "note": "each contract's per-contract rules text is compared; a venue's general contract-terms "
-        "document is not archived with each capture and is not compared",
+        # a venue's events are listed by separate calls of one capture, minutes apart at most
+        "contracts_gone_from_the_latest_listings": sorted(
+            f"{v}:{k}" for (v, k), at in last_seen.items() if latest[v] - at > GONE_AFTER
+        ),
+        "latest_listing_utc": {venue: at.isoformat() for venue, at in sorted(latest.items())},
+        "appendix_tickers": sorted([venue, ticker] for venue, ticker in tickers),
+        "note": "each contract's own rules text is compared (Kalshi `rules_primary`, Polymarket "
+        "`description`); Kalshi's second rules field and a venue's general contract-terms document are "
+        "not compared",
     }
     return [changed[key] for key in sorted(changed)], summary
 

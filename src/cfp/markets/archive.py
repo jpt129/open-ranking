@@ -19,7 +19,13 @@ import polars as pl
 
 from cfp.markets import prereg as preregistration
 from cfp.markets.contest_inputs import EVENTS, ISSUES_2026
-from cfp.markets.outcomes import announced_bracket, cross_check, selection_day_release
+from cfp.markets.outcomes import (
+    Bracket,
+    BracketError,
+    announced_bracket,
+    cross_check,
+    selection_day_release,
+)
 from cfp.markets.prereg import Capture
 from cfp.markets.report import build
 from cfp.markets.settlement import kalshi_results, polymarket_results
@@ -34,8 +40,10 @@ def _contest_events(events: Sequence[EventRef]) -> dict[tuple[str, str], EventRe
     return {(e.venue, e.ref): e for e in events if e.question in EVENTS}
 
 
-def listing_captures(lake: Lake, events: Sequence[EventRef], *, kalshi_status: str = "open") -> list[Capture]:
-    """Every archived listing of the contest's events, oldest first.
+def listing_captures(
+    lake: Lake, events: Sequence[EventRef], *, kalshi_status: str = "open", until: datetime | None = None
+) -> list[Capture]:
+    """Every archived listing of the contest's events, oldest first; none fetched after `until`.
 
     Kalshi lists by status: `kalshi_status` picks the hourly listing of open contracts, or the listing of
     settled ones. A logged listing whose archived payload is missing or corrupt is an error.
@@ -64,12 +72,13 @@ def listing_captures(lake: Lake, events: Sequence[EventRef], *, kalshi_status: s
                 ref = query.get("id")
             if ref is None or (venue, ref) not in wanted:
                 continue
+            fetched_at = datetime.fromisoformat(entry["fetched_at"])
+            if until is not None and fetched_at > until:
+                continue
             digest = entry["raw_hash"]
             if digest not in payloads:
                 payloads[digest] = json.loads(lake.get_raw(digest))
-            found.append(
-                Capture(venue, datetime.fromisoformat(entry["fetched_at"]), digest, payloads[digest])
-            )
+            found.append(Capture(venue, fetched_at, digest, payloads[digest]))
     return sorted(found, key=lambda c: (c.fetched_at, c.venue, c.raw_hash))
 
 
@@ -92,7 +101,7 @@ def capture_settlements(venues: Venues, events: Sequence[EventRef]) -> int:
 
 
 def settlement_results(
-    lake: Lake, events: Sequence[EventRef], catalogue: pl.DataFrame
+    lake: Lake, events: Sequence[EventRef], catalogue: pl.DataFrame, until: datetime | None = None
 ) -> dict[tuple[str, str, str], str | None]:
     """(venue, team, event) -> the venue's latest archived result; None while it is not settled.
 
@@ -109,7 +118,7 @@ def settlement_results(
         for r in contracts.iter_rows(named=True)
     }
     out: dict[tuple[str, str, str], str | None] = {}
-    for capture in listing_captures(lake, events, kalshi_status="settled"):
+    for capture in listing_captures(lake, events, kalshi_status="settled", until=until):
         read = kalshi_results if capture.venue == "kalshi" else polymarket_results
         for ticker, result in read(capture.payload).items():
             key = key_of.get((capture.venue, ticker))
@@ -118,16 +127,24 @@ def settlement_results(
     return out
 
 
-def _editions(lake: Lake) -> list[dict[str, Any]]:
+def _editions(lake: Lake, until: datetime) -> list[dict[str, Any]]:
+    """Edition documents in the store whose cutoff is not after `until`."""
     folder = lake.root / "editions"
     found = []
     for path in sorted(folder.glob("*/edition.json")) if folder.is_dir() else []:
-        found.append(json.loads(path.read_bytes()))
+        doc = json.loads(path.read_bytes())
+        if "cutoff_utc" in doc and datetime.fromisoformat(doc["cutoff_utc"]) <= until:
+            found.append(doc)
     return found
 
 
-def _cross_check(lake: Lake, data: Path, season: int, now: datetime, bracket: Any) -> dict[str, Any]:
-    """The rules engine on the Selection Day release. Refuses any other release; never an outcome."""
+def _cross_check(
+    lake: Lake, data: Path, season: int, now: datetime, bracket: Bracket
+) -> tuple[dict[str, Any], datetime]:
+    """(the rules engine on the Selection Day release, that release's reveal time).
+
+    Refuses any other release; never an outcome.
+    """
     from cfp.ingest.cfp_releases import load_schedule
     from cfp.release.history import past_champions
     from cfp.rules.engine import load_rules
@@ -143,12 +160,11 @@ def _cross_check(lake: Lake, data: Path, season: int, now: datetime, bracket: An
             "reason": "; ".join(problems),
             "findings": [],
             "release_id": release_id,
-        }
+        }, max(shows)
     rules = load_rules(season)
     grouped = leagues[season] if rules.group_of == "team" and rules.group else None
-    return cross_check(bracket, rules, order, champions[season], conference_of=grouped) | {
-        "release_id": release_id
-    }
+    found = cross_check(bracket, rules, order, champions[season], conference_of=grouped)
+    return found | {"release_id": release_id}, max(shows)
 
 
 def contest_report(
@@ -166,22 +182,41 @@ def contest_report(
     if not proof["in_force"]:
         return {"status": preregistration.NOT_RUN, "reason": proof["reason"], "preregistration": proof}
     bracket = announced_bracket(data / BRACKETS, season)
-    cross = _cross_check(lake, data, season, now, bracket)
+    cross, reveal = _cross_check(lake, data, season, now, bracket)
+    teams = set(lake.as_of("teams", now, "replay").frame["team_id"].to_list())
+    strangers = sorted(row.team_id for row in bracket.rows if row.team_id not in teams)
+    if strangers:  # a mistyped id would keep the count at twelve and score the real team as left out
+        raise BracketError(
+            f"the {season} bracket names teams the store does not have: {', '.join(strangers)}"
+        )
+    if bracket.first_public < reveal:
+        raise BracketError(
+            f"the {season} bracket's first-public time {bracket.first_public.isoformat()} is before the "
+            f"Selection Day show at {reveal.isoformat()}"
+        )
+    if bracket.first_public > now:
+        raise BracketError(
+            f"the {season} bracket became public at {bracket.first_public.isoformat()}, after the time "
+            f"the store is read ({now.isoformat()}): no outcome exists yet"
+        )
     catalogue = lake.as_of("market_catalogue", now, "live", season=season).frame
     quotes = lake.as_of("market_quotes", now, "live", season=season).frame
     changes, read = preregistration.rules_changes(
-        listing_captures(lake, events), preregistration.appendix(prereg_text.decode())
+        listing_captures(lake, events, until=now), preregistration.appendix(prereg_text.decode())
     )
+    listed = {(venue, ticker) for venue, ticker in read.pop("appendix_tickers")}
     return build(
-        editions=_editions(lake),
+        editions=_editions(lake, now),
         quotes=quotes,
         catalogue=catalogue,
         bracket=bracket,
         prereg=proof,
         changes=changes,
         rules_summary=read,
-        settlements=settlement_results(lake, events, catalogue),
+        settlements=settlement_results(lake, events, catalogue, until=now),
         cross=cross,
+        listed=listed,
+        as_of=now,
     )
 
 

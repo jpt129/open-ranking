@@ -11,9 +11,10 @@ import pytest
 from cfp import cli
 from cfp.markets.archive import capture_settlements, listing_captures, settlement_results
 from cfp.markets.snapshot import load_events, snapshot
+from cfp.store.lake import Lake
 
 from .store_helpers import Clock, frame
-from .test_issue import release_rows
+from .test_issue import prov, release_rows
 from .test_markets import NOW, world
 
 
@@ -170,8 +171,44 @@ def test_the_report_is_never_written_inside_the_store(
 
 ISSUE_2 = datetime(2026, 12, 1, 23, 0, tzinfo=UTC)
 SELECTION = datetime(2026, 12, 6, 17, 0, tzinfo=UTC)  # noon Eastern
+SEEN_TEAMS = datetime(2026, 8, 20, 0, 0, tzinfo=UTC)
 ND, OSU, MIAMI, TEXAS = "cfbd-87", "cfbd-194", "cfbd-2390", "cfbd-251"
 FIELD = [ND, MIAMI, TEXAS, *[f"made-{n:02d}" for n in range(4, 13)]]  # Ohio State is left out
+
+
+SLUGS = {
+    "Notre Dame": "will-notre-dame-make-the-2026-27-cfb-playoffs-20260803190340032",
+    "Ohio St.": "will-ohio-stpt-make-the-2026-27-cfb-playoffs-20260803190340033",
+    "Miami (FL)": "will-miami-fl-make-the-2026-27-cfb-playoffs-20260803190340035",
+}
+RULES = (
+    'This market will resolve "Yes" if the listed team is selected to participate in the 2026 College '
+    'Football Playoff. Otherwise, this market will resolve "No".\n\nIf the selected team does not '
+    'participate in the College Football Playoffs for any reason, this market will resolve "No".\n\nIf '
+    "the College Football Playoff for the 2026 season is canceled or the participating teams cannot be "
+    'determined by December 20, 2026 11:59 PM ET, this market will resolve "No".\n\nThe primary '
+    "resolution source will be official information from the College Football Playoff "
+    "(https://collegefootballplayoff.com); however, a consensus of credible reporting may also be used."
+)
+
+
+def name_the_polymarket_contracts(lake: Lake) -> None:
+    """The fixture listing is trimmed of slugs and rules text; archive it again with the venue's own.
+
+    The Kalshi fixture is left as it is: no rules text, which the contest must treat as a change.
+    """
+    log = lake.root / "fetch_log.jsonl"
+    lines = []
+    for line in log.read_text().splitlines():
+        entry = json.loads(line)
+        if entry["source"] == "polymarket_gamma":
+            payload = json.loads(lake.get_raw(entry["raw_hash"]))
+            for market in payload[0]["markets"]:
+                market["slug"] = SLUGS[market["groupItemTitle"]]
+                market["description"] = RULES
+            entry["raw_hash"] = lake.put_raw(json.dumps(payload).encode())
+        lines.append(json.dumps(entry))
+    log.write_text("\n".join(lines) + "\n")
 
 
 def made_store(tmp_path: Path) -> Path:
@@ -179,9 +216,16 @@ def made_store(tmp_path: Path) -> Path:
     clock = Clock(ISSUE_2 - timedelta(minutes=12))
     lake, venues, data, _ = world(tmp_path, clock)
     snapshot(lake, venues, load_events(data / "market_events.csv"), data)
+    name_the_polymarket_contracts(lake)
     clock.now = SELECTION + timedelta(hours=1)
     ranked = [*FIELD, OSU, *[f"made-{n:02d}" for n in range(14, 26)]]
     lake.append("committee_releases", frame("committee_releases", release_rows(lake, 6, SELECTION, ranked)))
+    teams = [
+        {"team_id": team, "name": f"Team {team}", "cfbd_id": None, "espn_id": None, "kalshi_code": None}
+        | prov(lake, f"team {team}", SEEN_TEAMS)
+        for team in ranked
+    ]
+    lake.append("teams", frame("teams", teams))
     (data / "cfp_reveals.csv").write_text(
         "season,release_date,show_date,show_start_et,basis,source_url,quote,notes\n"
         "2026,2026-12-06,2026-12-06,12:00,primary,https://collegefootballplayoff.com/x,made up,\n"
@@ -252,8 +296,10 @@ def test_the_contest_command_end_to_end_on_a_made_up_store(
     assert (out / "contest_summary.txt").read_text() in text.out
     assert report["status"] == "scored"
     assert report["preregistration"]["in_force"] is True
-    assert (report["issues"]["scored"], report["issues"]["excluded"]) == (1, 0)
-    assert len(report["issues"]["pilot_issues_with_no_edition"]) == 3
+    assert (report["issues"]["scored"], report["issues"]["excluded"]) == (1, 3)
+    assert {i["reason"] for i in report["issues"]["excluded_issues"]} == {"no edition on file"}
+    assert report["store_read_as_of_utc"] == (SELECTION + timedelta(days=1)).isoformat()
+    assert report["contracts"]["restricted_to_the_appendix"] is True
     assert report["horizons"] == {
         "issue1": "no scored issue",
         "issue2": "scored",
@@ -323,3 +369,65 @@ def test_a_store_without_the_selection_day_release_is_refused(
     assert code == 1
     assert "refused: no release revealed at 2026-12-13" in capsys.readouterr().err
     assert not (tmp_path / "report").exists()
+
+
+def contest(tmp_path: Path, out: str, as_of: datetime) -> int:
+    root = Path(__file__).resolve().parents[2]
+    return run(
+        tmp_path,
+        "contest",
+        "--season",
+        "2026",
+        "--out",
+        str(tmp_path / out),
+        "--prereg",
+        str(root / "docs" / "PREREGISTRATION_2026.md"),
+        "--token",
+        str(root / "docs" / "proofs" / "PREREGISTRATION_2026.tsr"),
+        "--as-of",
+        as_of.isoformat(),
+    )
+
+
+def test_a_bracket_team_the_store_does_not_have_is_refused(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    made_store(tmp_path)
+    path = tmp_path / "data" / "cfp_brackets.csv"
+    path.write_text(path.read_text().replace(f"2026,{ND},", "2026,cfbd-78,"))  # a slip of the finger
+    assert contest(tmp_path, "report", SELECTION + timedelta(days=1)) == 1
+    assert "names teams the store does not have: cfbd-78" in capsys.readouterr().err
+    assert not (tmp_path / "report").exists()
+
+
+def test_a_bracket_is_no_outcome_before_it_was_public(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    made_store(tmp_path)
+    # the release is in the store at the show; the bracket file says 17:30
+    assert contest(tmp_path, "early", SELECTION + timedelta(minutes=10)) == 1
+    assert "no outcome exists yet" in capsys.readouterr().err
+    path = tmp_path / "data" / "cfp_brackets.csv"
+    path.write_text(path.read_text().replace("2026-12-06T17:30:00+00:00", "2026-12-05T17:30:00+00:00"))
+    assert contest(tmp_path, "wrong", SELECTION + timedelta(days=1)) == 1
+    assert "before the Selection Day show" in capsys.readouterr().err
+    assert not (tmp_path / "early").exists()
+    assert not (tmp_path / "wrong").exists()
+
+
+def test_listings_fetched_after_the_as_of_time_are_not_read(tmp_path: Path) -> None:
+    clock = Clock(NOW)
+    lake, venues, data, _ = world(tmp_path, clock)
+    events = load_events(data / "market_events.csv")
+    snapshot(lake, venues, events, data, depth=False)
+    clock.now = NOW + timedelta(hours=1)
+    snapshot(lake, venues, events, data, depth=False)
+    assert len(listing_captures(lake, events)) == 4
+    assert len(listing_captures(lake, events, until=NOW + timedelta(minutes=30))) == 2
+    assert listing_captures(lake, events, until=NOW - timedelta(minutes=1)) == []
+
+
+def test_the_settlement_capture_waits_for_john(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    world(tmp_path, Clock(NOW))
+    assert run(tmp_path, "settlement") == 1
+    assert "runs only on John's word" in capsys.readouterr().err

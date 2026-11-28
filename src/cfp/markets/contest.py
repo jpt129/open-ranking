@@ -140,11 +140,14 @@ def _summary(units: Mapping[tuple[str, str, str], list[tuple[float, float]]], n:
 Units = dict[tuple[str, str, str], list[tuple[float, float]]]
 
 
-def _interval(paired: Units) -> dict[str, Any]:
-    """Bootstrap over teams (a team's units stay together) of the mean paired log-loss difference."""
+def _interval(paired: Units, index: int = 0) -> dict[str, Any]:
+    """Bootstrap over teams (a team's units stay together) of a mean paired difference.
+
+    `index` 0 is the log-loss difference, 1 the Brier difference.
+    """
     by_team: dict[str, list[float]] = {}
     for (team, _, _), rows in sorted(paired.items()):
-        by_team.setdefault(team, []).append(statistics.fmean(v[0] for v in rows))
+        by_team.setdefault(team, []).append(statistics.fmean(v[index] for v in rows))
     out: dict[str, Any] = {
         "level": LEVEL,
         "resamples": RESAMPLES,
@@ -234,8 +237,10 @@ def _score(rows: Sequence[Matched]) -> dict[str, Any]:
             "range": list(CONTESTED),
             "n": in_range,
             "log_loss_difference": difference_contested["log_loss"],
+            "interval": _interval(contested),
         },
         "interval": _interval(paired),
+        "brier_interval": _interval(paired, 1),
         "venues": {venue: _summary(units, counts[venue]) for venue, units in sorted(venues.items())},
     }
 

@@ -21,6 +21,7 @@ ISSUE = {
     4: datetime(2026, 12, 6, 16, 0, tzinfo=UTC),
 }
 SEEN = datetime(2026, 11, 25, 17, 0, tzinfo=UTC)
+HOUR = timedelta(hours=1)
 PREREG = {
     "in_force": True,
     "sha256": "ab" * 32,
@@ -166,25 +167,36 @@ def test_issues_scored_and_excluded_are_counted_side_by_side(tmp_path: Path) -> 
     assert report["status"] == "scored"
     assert report["label"] == "pilot: one season; no claim"
     issues = report["issues"]
-    assert (issues["scored"], issues["excluded"]) == (2, 3)
+    # issues are counted, not editions: four pilot issues, two scored, two not
+    assert (issues["scored"], issues["excluded"]) == (2, 2)
     assert [i["edition_id"] for i in issues["scored_editions"]] == ["scw-2026-i2-e1", "scw-2026-i3-e1"]
-    reasons = {i["edition_id"]: i["reason"] for i in issues["excluded_editions"]}
+    reasons = {i["edition_id"]: i["reason"] for i in issues["excluded_issues"]}
     assert reasons == {
         "scw-2026-i1-e1": "FieldError: 48 pairing scenarios are too many",
         "scw-2026-i4-e1": "excluded: the field forecast is conditional on pairings",
-        "scw-2026-i2-e1-replay": "not a live issue (mode replay)",
     }
-    assert issues["pilot_issues_with_no_edition"] == []
+    assert [i["horizon"] for i in issues["excluded_issues"]] == ["issue1", "issue3_4"]
+    # a replay edition of a scored issue is listed apart and raises no count
+    assert issues["other_editions_not_counted"] == [
+        {
+            "edition_id": "scw-2026-i2-e1-replay",
+            "cutoff_utc": ISSUE[2].isoformat(),
+            "reason": "not a live issue (mode replay)",
+        }
+    ]
+    assert not {"paired", "ours", "benchmark", "matched", "venues"} & set(report)  # no pooled score
+    assert "no season-block interval" in report["intervals"]
     assert report["horizons"] == {"issue1": "no scored issue", "issue2": "scored", "issue3_4": "scored"}
     assert tuple(report["horizons"]) == HORIZONS
 
 
 def test_a_pilot_issue_with_no_edition_is_listed(tmp_path: Path) -> None:
     report = made(tmp_path, editions=[edition(2)])
-    assert report["issues"]["pilot_issues_with_no_edition"] == [
-        ISSUE[1].isoformat(),
-        ISSUE[3].isoformat(),
-        ISSUE[4].isoformat(),
+    assert (report["issues"]["scored"], report["issues"]["excluded"]) == (1, 3)
+    assert [(i["cutoff_utc"], i["edition_id"], i["reason"]) for i in report["issues"]["excluded_issues"]] == [
+        (ISSUE[1].isoformat(), None, "no edition on file"),
+        (ISSUE[3].isoformat(), None, "no edition on file"),
+        (ISSUE[4].isoformat(), None, "no edition on file"),
     ]
     assert report["horizons"]["issue3_4"] == "no scored issue"
 
@@ -245,7 +257,7 @@ def test_the_bubble_row_is_descriptive_and_uses_the_edition_s_cohort(tmp_path: P
     assert rows["scw-2026-i2-e1"] == {
         "edition_id": "scw-2026-i2-e1",
         "cohort": None,
-        "reason": "the edition records no bubble cohort",
+        "reason": "FieldError: no field today",
     }
 
 
@@ -289,9 +301,19 @@ def test_a_contract_whose_rules_text_changed_is_excluded_from_the_next_issue_on(
             "first_seen_utc": between.isoformat(),
             "raw_hash": "cd" * 32,
             "found_sha256": "ef" * 32,
+            "what": "the rules text differs",
             "excluded_from": ["scw-2026-i3-e1"],
+            "scored_inside_the_window": [],
         }
     ]
+    # a cutoff after the last capture that matched and before the change showed is scored, and flagged
+    straddling = RulesChange(
+        "kalshi", "make_playoff", "K-A", "K-A", "Team A", ISSUE[2] - HOUR, ISSUE[2] + HOUR, "cd" * 32, None
+    )
+    flagged = made(tmp_path, changes=[straddling])["rules_text"]["changes"][0]
+    assert flagged["scored_inside_the_window"] == ["scw-2026-i2-e1"]
+    assert flagged["excluded_from"] == ["scw-2026-i3-e1"]
+    assert flagged["what"] == "the rules text is missing"
     assert report["rules_text"]["captures_read"] == 9
     assert made(tmp_path)["rules_text"]["changes"] == []
 
@@ -335,7 +357,12 @@ def test_inputs_are_not_changed_and_the_summary_reads_as_a_pilot(tmp_path: Path)
     assert given == before
     for phrase in (
         "pilot: one season; no claim",
-        "issues scored 2; excluded 3",
+        "issues scored 2; excluded 2",
+        "not an issue of the contest: scw-2026-i2-e1-replay",
+        "probabilities as published sum to",
+        "no season-block interval",
+        "with no probability in the edition",
+        "paired Brier difference",
         "make_playoff",
         "top4_seed (secondary; reported separately)",
         "kalshi only",
@@ -347,3 +374,53 @@ def test_inputs_are_not_changed_and_the_summary_reads_as_a_pilot(tmp_path: Path)
         "not checked by this command",
     ):
         assert phrase in text, phrase
+
+
+def test_unmatched_counts_a_contract_whose_team_has_no_probability(tmp_path: Path) -> None:
+    primary = made(tmp_path)["events"]["make_playoff"]
+    # D has a Kalshi contract and no probability in either scored edition
+    assert (primary["unmatched"], primary["unmatched_no_probability"], primary["unmatched_total"]) == (
+        0,
+        2,
+        2,
+    )
+
+
+def test_every_row_and_every_book_is_in_the_document(tmp_path: Path) -> None:
+    two = made(tmp_path)["issues"]["scored_editions"][0]
+    rows = {(r["team_id"], r["event"]): r for r in two["rows"]}
+    a = rows[("A", "make_playoff")]
+    assert a["ours"] == 0.95
+    assert a["venues"] == {"kalshi": pytest.approx(0.91), "polymarket": pytest.approx(0.87)}
+    assert a["benchmark"] == pytest.approx(0.89)
+    assert a["outcome"] is True
+    assert rows[("A", "top4_seed")]["venues"] == {}
+    assert rows[("A", "top4_seed")]["benchmark"] is None
+    books = {(b["venue"], b["ticker"]): b for b in two["books"]}
+    assert len(books) == 8  # every contract's last book at or before the cutoff, kept or not
+    wide = books[("polymarket", "P-C")]
+    assert (wide["bid"], wide["ask"], wide["team_id"], wide["event"]) == (0.40, 0.60, "C", "make_playoff")
+    assert wide["ts"] == (ISSUE[2] - timedelta(minutes=12)).isoformat()
+    assert {"bid_size", "ask_size"} <= set(wide)
+
+
+def test_a_contract_the_appendix_does_not_list_is_left_out_and_named(tmp_path: Path) -> None:
+    every = {(r["venue"], r["ticker"]) for r in catalogue().iter_rows(named=True)}
+    same = made(tmp_path, listed=every)
+    assert same["events"] == made(tmp_path)["events"]
+    assert same["contracts"] == {"compared": 8, "restricted_to_the_appendix": True, "not_in_the_appendix": []}
+    report = made(tmp_path, listed=every - {("polymarket", "P-A")})  # listed by the venue after the hash
+    assert report["contracts"]["not_in_the_appendix"] == [
+        {"venue": "polymarket", "ticker": "P-A", "team_id": "A", "event": "make_playoff"}
+    ]
+    assert report["contracts"]["compared"] == 7
+    assert report["events"]["make_playoff"]["venue_coverage"] == {"both": 0, "kalshi only": 6}
+    assert made(tmp_path)["contracts"]["restricted_to_the_appendix"] is False
+
+
+def test_the_contested_and_brier_differences_carry_intervals(tmp_path: Path) -> None:
+    primary = made(tmp_path)["events"]["make_playoff"]
+    assert primary["contested"]["interval"]["seed"] == 2026
+    assert primary["contested"]["interval"]["low"] <= primary["contested"]["log_loss_difference"]
+    assert primary["brier_interval"]["low"] <= primary["paired"]["brier_difference"]
+    assert primary["paired"]["brier_difference"] <= primary["brier_interval"]["high"]

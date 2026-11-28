@@ -13,7 +13,8 @@ from typing import Final
 UNCHECKED: Final = (
     "the token's signature is not checked by this command; check it with "
     "`openssl ts -verify -data docs/PREREGISTRATION_2026.md -in docs/proofs/PREREGISTRATION_2026.tsr "
-    "-CAfile cacert.pem -untrusted tsa.crt` and the authority's certificates"
+    "-CAfile cacert.pem -untrusted tsa.crt` and the authority's certificates; the signed tag and the "
+    "public post that carry the same hash are not read either"
 )
 
 _GRANTED: Final = (0, 1)  # granted, grantedWithMods

@@ -56,13 +56,20 @@ def build_parser() -> argparse.ArgumentParser:
     contest.add_argument("--out", required=True, help="folder for the report, outside the store")
     contest.add_argument("--prereg", default="docs/PREREGISTRATION_2026.md")
     contest.add_argument("--token", default="docs/proofs/PREREGISTRATION_2026.tsr")
-    contest.add_argument("--as-of", help="read the store as it stood at this UTC time (default: now)")
+    contest.add_argument(
+        "--as-of",
+        help="use only releases, quotes, listings and editions the store held by this UTC time (default: "
+        "now); the bracket must have been public by then",
+    )
     cover = market_kinds.add_parser(
         "coverage", help="contracts that qualify and that fail each filter at a cutoff (counts only)"
     )
     cover.add_argument("--cutoff", required=True, help="ISO time with a UTC offset")
-    market_kinds.add_parser(
+    settle = market_kinds.add_parser(
         "settlement", help="archive Kalshi's settled contest contracts (read-only; run on John's word)"
+    )
+    settle.add_argument(
+        "--john-said-run", action="store_true", help="required: this call reaches a venue and waits on John"
     )
 
     snapshot = commands.add_parser("snapshot", help="the games the Open Ranking scores at a cutoff")
@@ -1685,6 +1692,12 @@ def _markets(args: argparse.Namespace) -> int:
     if args.kind == "settlement":
         from cfp.markets.archive import capture_settlements
 
+        if not args.john_said_run:
+            print(
+                "refused: the settlement capture runs only on John's word (--john-said-run)", file=sys.stderr
+            )
+            return 1
+
         print(f"settled listings archived: {capture_settlements(venues, events)}")
         return 0
     if args.kind == "snapshot":
@@ -1705,6 +1718,7 @@ def _markets(args: argparse.Namespace) -> int:
 def _markets_contest(args: argparse.Namespace) -> int:
     """The contest report and the coverage counts. Neither reaches a venue."""
     from cfp.common.timeutil import require_utc, utc_now
+    from cfp.ingest.errors import SourceError
     from cfp.markets import archive
     from cfp.markets.outcomes import BracketError, NotSelectionDay
     from cfp.markets.prereg import NOT_RUN
@@ -1740,7 +1754,7 @@ def _markets_contest(args: argparse.Namespace) -> int:
             events=load_events(data / "market_events.csv"),
             now=now,
         )
-    except (BracketError, NotSelectionDay, ValueError) as error:
+    except (BracketError, NotSelectionDay, SourceError, ValueError) as error:
         print(f"refused: {error}", file=sys.stderr)
         return 1
     out.mkdir(parents=True, exist_ok=True)
