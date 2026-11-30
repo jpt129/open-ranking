@@ -1200,3 +1200,9 @@ Choices made by Claude, for John to accept or change:
 - **The page shows every team with any of its three ranks in the top 40.**
 - **SPEC's traceability row for VT-09** names `cfp.open_ranking.sensitivity`; the two tests it names (`test_leave_one_interconference_game_out`, `test_no_league_fit`) now exist in `tests/unit/test_cross_conference.py` against the new module. SPEC is not edited; for Track A.
 - Not built here: the rest of VT-09 (disconnected schedules, the optional-game test, 2020 apart).
+
+## 2026-11-30 (late), Track D: the cross-conference section accepted (VT-09)
+
+- John accepted `2fb3b1d`; all five choices stand.
+- Added at his wording, after the league table on the page and as `caveat` in the file: "Leaving out one game at a time moves no league's effect by much. That shows no single game drives it. It does not show that the estimate is certain: each rests on a few dozen games, and the model gives every member of a league the same lift."
+- The section merges with Wednesday's correction; Monday's edition needs a new revision of its sensitivity file to show it. Note for the issue track written to `~/Desktop/CFBTracks/handoff/to_track_a.md`.

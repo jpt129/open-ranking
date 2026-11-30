@@ -39,6 +39,11 @@ SUMMARY: Final = (
     "may give a league too much or too little credit, and the order without league effects ignores what the "
     "games between leagues do show. The published order is the ranking; the other is a check on it."
 )
+CAVEAT: Final = (  # John's wording, 30 Nov 2026; printed after the league table
+    "Leaving out one game at a time moves no league's effect by much. That shows no single game drives "
+    "it. It does not show that the estimate is certain: each rests on a few dozen games, and the model "
+    "gives every member of a league the same lift."
+)
 NOTES: Final = (
     "The published fit gives each team a strength equal to its league's effect plus its own deviation, both "
     "shrunk toward zero. Independents have no league effect.",
@@ -185,6 +190,7 @@ def section(
     return {
         "label": LABEL,
         "summary": SUMMARY,
+        "caveat": CAVEAT,
         "notes": list(NOTES),
         "variants": {
             "a": {"lambda_c": "league effects pinned at zero", "lambda_u": "as frozen"},

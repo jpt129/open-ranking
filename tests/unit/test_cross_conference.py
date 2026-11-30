@@ -97,6 +97,15 @@ def test_the_section_is_whole_numbers_and_says_what_it_is() -> None:
     assert "never a setting" in section["label"]
     assert section["summary"] == cross.SUMMARY
     assert "Neither order is" in section["summary"]
+    assert (
+        section["caveat"]
+        == cross.CAVEAT
+        == (
+            "Leaving out one game at a time moves no league's effect by much. That shows no single game "
+            "drives it. It does not show that the estimate is certain: each rests on a few dozen games, "
+            "and the model gives every member of a league the same lift."
+        )
+    )
     assert any("Variant A" in note for note in section["notes"])
     assert section["variants"] == {
         "a": {"lambda_c": "league effects pinned at zero", "lambda_u": "as frozen"},
@@ -163,6 +172,8 @@ def test_the_page_shows_the_section_or_lists_it_as_not_delivered() -> None:
     assert "<h2>How much the order rests on league strength</h2>" in text
     assert escape(cross.SUMMARY) in text
     assert "Variant A" in text
+    caveat = f"<p>{escape(cross.CAVEAT)}</p>"
+    assert text.index("Range with one game left out") < text.index(caveat) < text.index("<ul")
     top = made.doc["cross_conference"]["teams"][0]
     assert f"<td>{top['open_rank']}</td><td>School {top['team_id']}</td>" in text
     assert f"<td class=n>{top['rank_no_league_b']}</td>" in text

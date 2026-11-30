@@ -207,6 +207,7 @@ variants, is in <a href="sensitivity.json">sensitivity.json</a>.</p>
 <th class=n>Games against other leagues</th><th class=n>Range with one game left out</th></tr>
 {leagues}</table></div>
 <p class=mute>{section["games_left_out_in_turn"]} games between leagues were left out in turn.</p>
+<p>{escape(str(section["caveat"]))}</p>
 <ul class=mute>{notes}</ul>
 """
 
