@@ -16,9 +16,11 @@ from zoneinfo import ZoneInfo
 
 EASTERN: Final = ZoneInfo("America/New_York")
 SENSITIVITY: Final = "Sensitivity intervals"
+CROSS: Final = "Cross-conference dependence"
 SHOWN: Final = 40  # sensitivity rows on the page: the top 40, and anyone else who reached the field
 NOT_DELIVERED: Final = (
     (SENSITIVITY, "how far each team's rank moves when the strength fit is re-weighted"),
+    (CROSS, "how much of the order rests on the fitted strength of each league"),
     ("Rank-reversal report", "the published list of rank reversals"),
     ("What-if tool", "flip a result and regenerate every ledger and the bracket"),
     ("Calibration report", "how well the win probabilities behind the ledger matched results"),
@@ -165,6 +167,50 @@ refits have not been tested on other systems.</p>
 """
 
 
+def _x100(value: int) -> str:
+    return f"{value / 100:+.2f}"
+
+
+def _cross_conference(section: Mapping[str, Any] | None, names: Mapping[str, str]) -> str:
+    """The cross-conference section of a sensitivity report the gate checked; nothing if it has none."""
+    if section is None:
+        return ""
+    shown = [
+        row
+        for row in section["teams"]
+        if min(row["open_rank"], row["rank_no_league_a"], row["rank_no_league_b"]) <= SHOWN
+    ]
+    teams = "".join(
+        f"<tr><td>{row['open_rank']}</td><td>{escape(names.get(row['team_id'], row['team_id']))}</td>"
+        f"<td class=n>{row['rank_no_league_b']}</td>"
+        f"<td class=n>{row['open_rank'] - row['rank_no_league_b']:+d}</td></tr>"
+        for row in shown
+    )
+    leagues = "".join(
+        f"<tr><td>{escape(row['league'])}</td><td class=n>{_x100(row['effect_points_x100'])}</td>"
+        f"<td class=n>{row['games_against_other_leagues']}</td>"
+        f"<td class=n>{_x100(row['effect_range_points_x100'][0])} to "
+        f"{_x100(row['effect_range_points_x100'][1])}</td></tr>"
+        for row in section["leagues"]
+    )
+    notes = "".join(f"<li>{escape(note)}</li>" for note in section["notes"])
+    return f"""<h2>How much the order rests on league strength</h2>
+<p>{escape(str(section["summary"]))}</p>
+<p class=mute>{escape(str(section["label"]))}</p>
+<div class=wrap><table><tr><th>Rank</th><th>Team</th><th class=n>Rank with no league effects</th>
+<th class=n>Places moved</th></tr>
+{teams}</table></div>
+<p class=mute>Every team with either rank in the top {SHOWN}. "Places moved" is the published rank minus the
+other: a negative number means the team stands lower once league effects are removed. Every team, under both
+variants, is in <a href="sensitivity.json">sensitivity.json</a>.</p>
+<div class=wrap><table><tr><th>League</th><th class=n>Effect, points per game</th>
+<th class=n>Games against other leagues</th><th class=n>Range with one game left out</th></tr>
+{leagues}</table></div>
+<p class=mute>{section["games_left_out_in_turn"]} games between leagues were left out in turn.</p>
+<ul class=mute>{notes}</ul>
+"""
+
+
 def render(
     doc: Mapping[str, Any],
     names: Mapping[str, str],
@@ -181,8 +227,11 @@ def render(
         f"<li><b>{escape(name)}</b> ({escape(what)}): not delivered in the pilot.</li>"
         for name, what in NOT_DELIVERED
         if not (sensitivity is not None and name == SENSITIVITY)
+        and not (name == CROSS and sensitivity is not None and sensitivity.get("cross_conference"))
     )
     measured = _sensitivity(sensitivity, names) if sensitivity is not None else ""
+    if sensitivity is not None:
+        measured += _cross_conference(sensitivity.get("cross_conference"), names)
     checks = "".join(
         f"<tr><td>{'pass' if check['passed'] else 'FAIL'}</td><td>{escape(check['name'])}</td>"
         f"<td>{escape(check['detail'])}</td></tr>"

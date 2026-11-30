@@ -1182,3 +1182,21 @@ Rehearsals rerun from a fresh scratch store on `109b2e5`: every step exit 0. Bot
 - **Bracket rulings, B-01 to B-14: all eleven choices confirmed.** The 2025 fixture runs under the 2025 rules. The eligibility list is handed over as a file; rules data is not, and the amendments state each season's rules in words. Phase 2 covers total orders only. B-08 is confirmed for 2025 and 2026. Notre Dame's guarantee keeps the field at twelve. The scheduling waiver belongs to the 2027 rules.
 - Handoff: `BRACKET_AMENDMENTS.md` now holds ruled text only. `fixture_2025/eligibility_2025.csv` holds the store's two sourced "not eligible" rows for 2025; `fixture_2025/reference_withheld/reference_bracket.json` is the bracket of the rehearsal's 2025 Open Ranking edition under the 2025 rules, equal in field and seeds to the Committee Gap's Open Ranking field.
 - The settlement capture does not run before 6 Dec; John decides after.
+
+## 2026-11-30 (evening), Track D: a cross-conference section for the Open Ranking's sensitivity file and page (VT-09)
+
+Asked for by John after the no-league diagnostic on `or-2026-20261130t1100z-e1`: the published order depends heavily on the league term, so the page does not go public without that shown. A diagnostic, never a setting. No hashed file is changed and no setting was chosen or changed in the light of it.
+
+- **New module `cfp.open_ranking.cross_conference`.** It reads the edition's games, frozen settings and draw only. It gives (1) each team's rank with league effects held at zero, variant A (lambda_u as frozen) and variant B (lambda_u = 1/(1/lambda_c + 1/lambda_u)); (2) each league's effect in the fit of all fitted games and the number of fitted games with exactly one team in the league; (3) each league's lowest and highest effect when each fitted game between leagues is left out in turn, with the game at each end. No random draw.
+- **The sensitivity file gains a `cross_conference` key**, whole numbers and words only (effects as hundredths of a point). `verify` works the section again whole where a file has one; a file written before the section existed still verifies. The page shows variant B and the league table, states variant A in the notes, and lists "Cross-conference dependence" as not delivered when the file has no section.
+- **The edition is untouched.** Test: the edition folder's bytes are the same before and after the sensitivity command, the gate and publish; a second build gives the same bytes; none of the formula sources names the new module; this tree's formula hash is Monday's (`a6ea4877…c61a`).
+
+Choices made by Claude, for John to accept or change:
+
+- **Schema stays 1** and the key is optional on reading, so files already written stay valid. Alternative: schema 2.
+- **The range is over every fitted game between leagues (187 for Monday's edition)**, not only the league's own games: the proposal says "omit each interconference game from the fit". An independent-against-independent game counts as between leagues.
+- **"Games against other leagues" counts a game against an independent.**
+- **The league effect shown is from the fit of all fitted games**, not from any one team's fold; the note says so.
+- **The page shows every team with any of its three ranks in the top 40.**
+- **SPEC's traceability row for VT-09** names `cfp.open_ranking.sensitivity`; the two tests it names (`test_leave_one_interconference_game_out`, `test_no_league_fit`) now exist in `tests/unit/test_cross_conference.py` against the new module. SPEC is not edited; for Track A.
+- Not built here: the rest of VT-09 (disconnected schedules, the optional-game test, 2020 apart).

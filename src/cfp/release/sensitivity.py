@@ -27,6 +27,8 @@ import numpy as np
 import polars as pl
 
 from cfp.forecast.final_field import FieldError, Setup, field_today
+from cfp.open_ranking.cross_conference import CrossConferenceError
+from cfp.open_ranking.cross_conference import section as cross_section
 from cfp.open_ranking.ordering import rank_teams
 from cfp.open_ranking.sensitivity import (
     LABEL,
@@ -317,6 +319,7 @@ def build_sensitivity(
                 at_large[entry.team_id] += entry.route in AT_LARGE
             for team in order:
                 margins[team].append(one.totals[team] - cut)
+        cross = cross_section(edition, games, params, t, draw)  # VT-09; no random draw
     except (SensitivityError, StrengthError, FieldError, ValueError) as error:
         if isinstance(error, SensitivityRefused):
             raise
@@ -389,6 +392,7 @@ def build_sensitivity(
         },
         "teams": rows,
         "refit_digests": [one.digest() for one in found],
+        "cross_conference": cross,
     }
     body = canonical(document)
     return Built(document, body, hashlib.sha256(body).hexdigest())
@@ -408,8 +412,9 @@ def verify(
 ) -> str:
     """Check a written report against its edition. Raises SensitivityRefused on any difference.
 
-    Checked in full: the label, the refit count, every team's published rank and total, and the published
-    field, cut line and margins, which are worked again from the bracket inputs the file records. Checked
+    Checked in full: the label, the refit count, every team's published rank and total, the published
+    field, cut line and margins, which are worked again from the bracket inputs the file records, and the
+    cross-conference section where the file has one, which is worked again whole. Checked
     by sample: the refits themselves. The ranges and qualify counts are not recomputed.
     """
     required = REQUIRED_REFITS if required is None else required
@@ -484,6 +489,17 @@ def verify(
                 raise SensitivityRefused(f"{team}: its route into the published field is not the rules'")
         if sum(row["qualifies"] for row in rows) != refits * len(field):
             raise SensitivityRefused("the qualify counts do not add up to one full field per refit")
+        if "cross_conference" in report:  # absent from files written before the section existed
+            try:
+                again = cross_section(edition, games, params, t, draw)
+            except (CrossConferenceError, SensitivityError, StrengthError) as error:
+                raise SensitivityRefused(
+                    f"the cross-conference section cannot be reworked: {error}"
+                ) from error
+            if report["cross_conference"] != again:
+                raise SensitivityRefused(
+                    "the cross-conference section is not what the edition's games and settings give"
+                )
     except SensitivityRefused:
         raise
     except (KeyError, TypeError, AttributeError, ValueError, FieldError) as error:

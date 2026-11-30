@@ -27,6 +27,14 @@ John ruled on 30 Nov (below).
   venue client is built).
 - The hourly capture is not changed and no table's schema is changed.
 
+## The cross-conference section (asked for by John, 30 Nov evening; VT-09)
+
+- New: `src/cfp/open_ranking/cross_conference.py`, `tests/unit/test_cross_conference.py`.
+- Changed: `src/cfp/release/sensitivity.py` (the file gains `cross_conference`; `verify` reworks it where
+  present) and `src/cfp/release/page.py` (the section, and a "not delivered" line when it is absent).
+- No formula-hashed file, edition code or setting is changed. A sensitivity file already written has no
+  section and still verifies; to show the section for an edition, write a new revision of its file.
+
 ## Files, by purpose
 
 Contest core (the first two commits on the branch, written before Track D's session; not in main):
