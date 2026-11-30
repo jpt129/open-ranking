@@ -1,6 +1,6 @@
 # Track D merge note: the market contest (P21)
 
-Branch `p21-contest`, rebased on `main` at `52fbd37` on 29 Nov 2026. Twelve commits. Track A reviews and
+Branch `p21-contest`, rebased on `main` at `52fbd37` on 29 Nov 2026. Track A reviews and
 merges; Track D does not. Gate on the rebased branch: ruff, mypy, import contracts (6 kept), 659 tests pass.
 
 The commit ids quoted in this branch's `docs/DECISIONS.md` and `docs/PROGRESS.md` entries of 27 Nov
