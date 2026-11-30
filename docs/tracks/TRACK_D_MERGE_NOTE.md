@@ -1,7 +1,8 @@
 # Track D merge note: the market contest (P21)
 
 Branch `p21-contest`, rebased on `main` at `52fbd37` on 29 Nov 2026. Track A reviews and
-merges; Track D does not. Gate on the rebased branch: ruff, mypy, import contracts (6 kept), 659 tests pass.
+merges; Track D does not. Gate on the rebased branch: ruff, mypy, import contracts (6 kept), 659 tests passed; 665 after the
+rulings of 30 Nov (`109b2e5`).
 
 The commit ids quoted in this branch's `docs/DECISIONS.md` and `docs/PROGRESS.md` entries of 27 Nov
 (`12c4186`, `bea171c`, `ff30a3a`, `1af3473`) are from before the rebase. The same changes are now the
@@ -10,13 +11,18 @@ commits titled "spec review fixes", "John's rulings on brackets, rules text, lea
 
 ## What changes in main's behaviour
 
-Nothing outside `cfp.markets`, one new module in `cfp.common`, and new sub-commands of `cfp markets`.
+`cfp.markets`, one new module in `cfp.common`, new sub-commands of `cfp markets`, and the three changes
+John ruled on 30 Nov (below).
 
-- No file under `src/cfp/open_ranking`, `src/cfp/snapshot`, `src/cfp/forecast`, `src/cfp/release`,
-  `src/cfp/scoring`, `src/cfp/gap`, `src/cfp/rules`, `src/cfp/store` or `src/cfp/ingest` is changed.
+- No file under `src/cfp/open_ranking`, `src/cfp/snapshot`, `src/cfp/gap`, `src/cfp/store` or
+  `src/cfp/ingest` is changed.
+- Ruled 30 Nov (`109b2e5`): `src/cfp/rules/seasons/2024.yaml` and `2025.yaml` gain `no_champion: [pac-12]`,
+  read by `rules/engine.py`, `forecast/final_field.py` (no stand-in) and `scoring/scorecard.py` (no
+  refusal); `release/field.py` chooses the season-dependent notes by season. `2026.yaml`, `2027.yaml`, the
+  2026 notes and a made-up 2026 edition are unchanged byte for byte, each held by a test.
 - `docs/SPEC.md`, `docs/PREREGISTRATION_2026.md`, the hashed clarifications note, `frozen/**`, the release
   skills, the issue scripts and `pyproject.toml` are not changed.
-- `src/cfp/cli.py`: 118 lines added, none removed. `cfp markets` gains `contest`, `coverage` and
+- `src/cfp/cli.py`: 124 lines added, none removed. `cfp markets` gains `contest`, `coverage` and
   `settlement`; the existing capture kinds behave as before (`contest` and `coverage` return before any
   venue client is built).
 - The hourly capture is not changed and no table's schema is changed.
@@ -69,7 +75,7 @@ Counts at a cutoff; reads no probability of ours and computes no score:
     uv run cfp --lake ../data-contest/lake markets coverage --cutoff 2026-11-29T07:00:00+00:00
 
 The contest report; refuses without the season's bracket rows, and reads "market contest not run" unless
-the preregistration's hash and token time check out. Not to be run on 2026 before the announcement:
+the preregistration's and the clarifications note's hashes and token times check out. Not to be run on 2026 before the announcement:
 
     uv run cfp --lake <lake> markets contest --season 2026 --out <folder outside the store> \
         --as-of 2026-12-07T05:00:00+00:00

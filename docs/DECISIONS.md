@@ -1160,3 +1160,17 @@ Choices made by Claude, for John to accept or change:
 
 Rehearsals: `cfp score --release cfp-2024-06` and `cfp-2025-06` in replay leave the field unscored ("no champion is on file for pac-12"). Same cause as the provisional Committee Gap. Waiting on John; not changed.
 
+## 2026-11-30, Track D: John's rulings on the Pac-12, the field notes and the two hashes (BR-2024, BR-2025, FF-04, MK-02)
+
+Ruled by John, 30 Nov; carried out in `109b2e5` on `p21-contest`.
+
+- **The two-team Pac-12 names no champion in 2024 and 2025 (BR-2024, BR-2025).** `2024.yaml` and `2025.yaml` gain `no_champion: [pac-12]`. Such a league is not in the champion pool: a team handed in as its champion takes no champion's place, it gets no stand-in, and its absence does not stop the scorecard's field score or the final Committee Gap. Any other league with no champion on file still refuses. The 2025 fixture holds (Tulane seed 11, James Madison seed 12, Notre Dame out). `2026.yaml` and `2027.yaml` are untouched and pinned by SHA-256 in a test; the test suite's 2026 edition with a field section has the same bytes before and after (sha256 `226d01e0…a829`).
+- **Field notes chosen by season (FF-04).** The notes that name the 2017-2025 comparison and the six-conference place are written only for seasons after 2025 whose rules have that place. An edition of 2025 or earlier says only what the baseline does. Text only; the 2026 notes are pinned by hash.
+- **The contest report checks both hashes at run time (MK-02).** `cfp markets contest` reads the clarifications note and its token (`--clarifications`, `--clarifications-token`) and checks them as it checks the preregistration: the hashed bytes, a token for that hash, dated before Issue 1's cutoff. If either check fails the report reads "market contest not run" and holds no score. This replaces the choice of 29 Nov.
+
+Choices made by Claude, for John to accept or change:
+
+- **A champion handed in for a no-champion league is left out of the pool, not refused.** Two existing engine tests hand all ten leagues a champion under the 2024 and 2025 rules; refusing would have changed them. Alternative: refuse such an input.
+- **The season test for the notes is "season after 2025 and the rules have a six-conference place".** 2027 therefore reads as 2026 does today. Its text will need its own review before any 2027 edition.
+
+Rehearsals rerun from a fresh scratch store on `109b2e5`: every step exit 0. Both Committee Gaps are now final with no stand-in; `cfp score` scores the field in both seasons. The field figures against the announced brackets are unchanged to the last digit, and the Open Ranking ledgers are identical to the 29 Nov build.

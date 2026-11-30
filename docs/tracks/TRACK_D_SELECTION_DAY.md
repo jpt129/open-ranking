@@ -28,7 +28,7 @@ Times are ET (UTC in brackets). The committee's show is listed for noon to 3 p.m
 | after the show | The Selection Day release is ingested (`ingest-release`), as for every release. | Track A | as usual |
 | after the CFP posts its bracket | Track D proposes twelve rows for `data/cfp_brackets.csv`: season, team id, team, seed, `in_field` yes, the CFP's own bracket release address, a second source on another site, first-public time in UTC. Twelve teams, seeds 1 to 12 once each, nobody else. | Track D proposes | **John approves each row against both sources** |
 | after approval | Rows committed. The loader refuses an "out" row, a missing seed, a first source not on collegefootballplayoff.com, a second source on the same site, a team id the store lacks, a first-public time before the show or after the time the store is read. | Track D | — |
-| after the data repository holds the release | `cfp markets contest --season 2026 --out <folder outside the store> --as-of <time>`. First run with outcomes. It checks the preregistration hash and token time first; if either fails the report reads "market contest not run" and holds no score. | Track D | **John says run** |
+| after the data repository holds the release | `cfp markets contest --season 2026 --out <folder outside the store> --as-of <time>`. First run with outcomes. It checks two hashes and token times first, the preregistration's and the clarifications note's; if any fails the report reads "market contest not run" and holds no score. | Track D | **John says run** |
 | same run | The rules engine is run on the Selection Day release as a cross-check. A difference from the announced bracket is printed as a rules finding and changes no outcome. | Track D | reads the finding |
 | after | Report to John: the summary as printed and the JSON document. Nothing is published by Track D. | Track D | **John decides what is published** |
 
@@ -38,7 +38,7 @@ alone. Logged in DATA_GAPS if it happens.
 
 ## What can stop the contest, and what the report then says
 
-- Preregistration hash or token time fails: "market contest not run".
+- The preregistration's or the clarifications note's hash or token time fails: "market contest not run".
 - No bracket rows for 2026: the command refuses and writes nothing.
 - The store's last release is not the Selection Day one: refused.
 - An issue with no field section, a conditional field forecast, a replay or rehearsal edition, a corrected
