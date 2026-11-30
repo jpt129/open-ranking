@@ -24,7 +24,7 @@ from cfp.forecast.weekly_model import (
 )
 from cfp.release.edition import canonical
 
-from .test_calibration import noise_examples, tuned
+from .test_calibration import noise_examples
 from .test_issue import PRIOR, REVEAL, issue, world
 from .test_issue_field import field_world, title_files
 
@@ -53,9 +53,16 @@ ON_MAIN = {
 }
 
 
+PINNED = Path(__file__).parents[1] / "fixtures" / "weekly_model"
+
+
 def fitted(root: Path) -> dict[str, Any]:
-    write_noise(root / "p", 2026, fit_noise(noise_examples(), 2026))
-    write_calibration(root / "p", 2026, tuned(0.0))
+    """Rank noise and maps from checked-in files: `fit_noise(noise_examples(), 2026)` and `tuned(0.0)` as
+    fitted on the machine that recorded ON_MAIN. A fit made in the test differs in its last digits from
+    one platform to another (seen on CI, 30 Nov), and the pinned hashes would then compare the fitter,
+    not the issue build."""
+    write_noise(root / "p", 2026, json.loads((PINNED / "pinned_noise_2026.json").read_text()))
+    write_calibration(root / "p", 2026, json.loads((PINNED / "pinned_calibration_2026.json").read_text()))
     return {"noise": load_noise(root / "p", 2026), "calibration": load_calibration(root / "p", 2026)}
 
 

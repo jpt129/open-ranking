@@ -1,0 +1,917 @@
+{
+ "bounds_near_rank": [
+  0.01,
+  0.99
+ ],
+ "fitted_on_kind": "weekly",
+ "floor": 0.00025,
+ "label": "Calibrated: a disclosure column, not a promoted model. Both columns are scored.",
+ "maps": {
+  "sun0200": {
+   "rank12": {
+    "intercept": 0.0,
+    "kind": "logistic",
+    "n": 588,
+    "slope": 1.0
+   },
+   "rank4": {
+    "intercept": 0.0,
+    "kind": "logistic",
+    "n": 392,
+    "slope": 1.0
+   },
+   "top25": {
+    "hi": [
+     0.0465,
+     0.0915,
+     0.0995,
+     0.2155,
+     0.358,
+     0.995,
+     0.998,
+     0.9995,
+     0.99975
+    ],
+    "kind": "isotonic",
+    "lo": [
+     0.00025,
+     0.047,
+     0.093,
+     0.128,
+     0.2165,
+     0.3595,
+     0.9955,
+     0.9985,
+     0.99975
+    ],
+    "n": 1680,
+    "value": [
+     0.0005924170616113745,
+     0.041666666666666664,
+     0.2,
+     0.4117647058823529,
+     0.7567567567567568,
+     0.7628205128205128,
+     0.85,
+     0.9090909090909091,
+     0.9689320388349515
+    ]
+   }
+  },
+  "tminus60": {
+   "rank12": {
+    "intercept": 0.0,
+    "kind": "logistic",
+    "n": 588,
+    "slope": 1.0
+   },
+   "rank4": {
+    "intercept": 0.0,
+    "kind": "logistic",
+    "n": 392,
+    "slope": 1.0
+   },
+   "top25": {
+    "hi": [
+     0.0475,
+     0.0875,
+     0.15,
+     0.214,
+     0.9525,
+     0.989,
+     0.9995,
+     0.99975
+    ],
+    "kind": "isotonic",
+    "lo": [
+     0.00025,
+     0.0505,
+     0.0885,
+     0.151,
+     0.2175,
+     0.953,
+     0.9895,
+     0.99975
+    ],
+    "n": 1680,
+    "value": [
+     0.0005896226415094339,
+     0.05,
+     0.3333333333333333,
+     0.42857142857142855,
+     0.7388535031847133,
+     0.7714285714285715,
+     0.8269230769230769,
+     0.9783889980353635
+    ]
+   }
+  }
+ },
+ "model": "top 25: isotonic map of the raw published probability over every team; rank <= 4 and rank <= 12: logistic map on its logit, for teams near the rank; one map per cutoff",
+ "near_width": 5,
+ "paths": 2000,
+ "season": 2026,
+ "taus": {
+  "sun0200": 2.0,
+  "tminus60": 2.0
+ },
+ "trained_on": [
+  2019,
+  2020,
+  2021,
+  2022,
+  2023,
+  2024,
+  2025
+ ],
+ "verification": {
+  "cells": {
+   "sun0200": {
+    "rank12": {
+     "after": {
+      "brier": 0.13673304,
+      "log_loss": 0.43558929,
+      "n": 588
+     },
+     "before": {
+      "brier": 0.1382802,
+      "log_loss": 0.43392074,
+      "n": 588
+     },
+     "cohort_places": [
+      2,
+      22
+     ],
+     "near_in_bounds": true,
+     "near_values": {
+      "max": 0.8838715695086896,
+      "min": 0.17515925572615795,
+      "n": 308
+     },
+     "reliability_after": [
+      {
+       "from": 0.05,
+       "mean_forecast": 0.118221,
+       "n": 150,
+       "observed": 0.026667,
+       "to": 0.2
+      },
+      {
+       "from": 0.2,
+       "mean_forecast": 0.284139,
+       "n": 102,
+       "observed": 0.323529,
+       "to": 0.4
+      },
+      {
+       "from": 0.4,
+       "mean_forecast": 0.50019,
+       "n": 84,
+       "observed": 0.72619,
+       "to": 0.6
+      },
+      {
+       "from": 0.6,
+       "mean_forecast": 0.710902,
+       "n": 69,
+       "observed": 0.724638,
+       "to": 0.8
+      },
+      {
+       "from": 0.8,
+       "mean_forecast": 0.886506,
+       "n": 96,
+       "observed": 0.833333,
+       "to": 0.95
+      },
+      {
+       "from": 0.95,
+       "mean_forecast": 0.975209,
+       "n": 72,
+       "observed": 0.902778,
+       "to": 0.99
+      },
+      {
+       "from": 0.99,
+       "mean_forecast": 0.993243,
+       "n": 15,
+       "observed": 1.0,
+       "to": 0.997
+      }
+     ],
+     "reliability_before": [
+      {
+       "from": 0.05,
+       "mean_forecast": 0.12409,
+       "n": 156,
+       "observed": 0.025641,
+       "to": 0.2
+      },
+      {
+       "from": 0.2,
+       "mean_forecast": 0.291139,
+       "n": 108,
+       "observed": 0.37963,
+       "to": 0.4
+      },
+      {
+       "from": 0.4,
+       "mean_forecast": 0.489842,
+       "n": 76,
+       "observed": 0.723684,
+       "to": 0.6
+      },
+      {
+       "from": 0.6,
+       "mean_forecast": 0.695925,
+       "n": 80,
+       "observed": 0.7375,
+       "to": 0.8
+      },
+      {
+       "from": 0.8,
+       "mean_forecast": 0.882633,
+       "n": 94,
+       "observed": 0.861702,
+       "to": 0.95
+      },
+      {
+       "from": 0.95,
+       "mean_forecast": 0.972225,
+       "n": 71,
+       "observed": 0.915493,
+       "to": 0.99
+      },
+      {
+       "from": 0.99,
+       "mean_forecast": 0.991167,
+       "n": 3,
+       "observed": 1.0,
+       "to": 0.997
+      }
+     ],
+     "verified": true
+    },
+    "rank4": {
+     "after": {
+      "brier": 0.13273102,
+      "log_loss": 0.41045555,
+      "n": 392
+     },
+     "before": {
+      "brier": 0.14052417,
+      "log_loss": 0.43463468,
+      "n": 392
+     },
+     "cohort_places": [
+      1,
+      14
+     ],
+     "near_in_bounds": true,
+     "near_values": {
+      "max": 0.8640893522290567,
+      "min": 0.0770288611190356,
+      "n": 252
+     },
+     "reliability_after": [
+      {
+       "from": 0.003,
+       "mean_forecast": 0.008492,
+       "n": 3,
+       "observed": 0.0,
+       "to": 0.01
+      },
+      {
+       "from": 0.01,
+       "mean_forecast": 0.028117,
+       "n": 101,
+       "observed": 0.029703,
+       "to": 0.05
+      },
+      {
+       "from": 0.05,
+       "mean_forecast": 0.110093,
+       "n": 105,
+       "observed": 0.104762,
+       "to": 0.2
+      },
+      {
+       "from": 0.2,
+       "mean_forecast": 0.299937,
+       "n": 67,
+       "observed": 0.313433,
+       "to": 0.4
+      },
+      {
+       "from": 0.4,
+       "mean_forecast": 0.503377,
+       "n": 38,
+       "observed": 0.473684,
+       "to": 0.6
+      },
+      {
+       "from": 0.6,
+       "mean_forecast": 0.702402,
+       "n": 58,
+       "observed": 0.741379,
+       "to": 0.8
+      },
+      {
+       "from": 0.8,
+       "mean_forecast": 0.830782,
+       "n": 20,
+       "observed": 0.75,
+       "to": 0.95
+      }
+     ],
+     "reliability_before": [
+      {
+       "from": 0.05,
+       "mean_forecast": 0.115075,
+       "n": 186,
+       "observed": 0.043011,
+       "to": 0.2
+      },
+      {
+       "from": 0.2,
+       "mean_forecast": 0.294408,
+       "n": 109,
+       "observed": 0.348624,
+       "to": 0.4
+      },
+      {
+       "from": 0.4,
+       "mean_forecast": 0.498467,
+       "n": 76,
+       "observed": 0.644737,
+       "to": 0.6
+      },
+      {
+       "from": 0.6,
+       "mean_forecast": 0.61719,
+       "n": 21,
+       "observed": 0.761905,
+       "to": 0.8
+      }
+     ],
+     "verified": true
+    },
+    "top25": {
+     "after": {
+      "brier": 0.04020567,
+      "log_loss": 0.13405938,
+      "n": 1680
+     },
+     "before": {
+      "brier": 0.05016779,
+      "log_loss": 0.1649565,
+      "n": 1680
+     },
+     "cohort_places": null,
+     "reliability_after": [
+      {
+       "from": 0.0,
+       "mean_forecast": 0.000693,
+       "n": 840,
+       "observed": 0.00119,
+       "to": 0.003
+      },
+      {
+       "from": 0.01,
+       "mean_forecast": 0.033345,
+       "n": 27,
+       "observed": 0.074074,
+       "to": 0.05
+      },
+      {
+       "from": 0.05,
+       "mean_forecast": 0.069881,
+       "n": 30,
+       "observed": 0.0,
+       "to": 0.2
+      },
+      {
+       "from": 0.2,
+       "mean_forecast": 0.347995,
+       "n": 4,
+       "observed": 0.75,
+       "to": 0.4
+      },
+      {
+       "from": 0.4,
+       "mean_forecast": 0.464609,
+       "n": 29,
+       "observed": 0.448276,
+       "to": 0.6
+      },
+      {
+       "from": 0.6,
+       "mean_forecast": 0.758128,
+       "n": 205,
+       "observed": 0.770732,
+       "to": 0.8
+      },
+      {
+       "from": 0.8,
+       "mean_forecast": 0.880845,
+       "n": 152,
+       "observed": 0.868421,
+       "to": 0.95
+      },
+      {
+       "from": 0.95,
+       "mean_forecast": 0.956522,
+       "n": 2,
+       "observed": 1.0,
+       "to": 0.99
+      },
+      {
+       "from": 0.997,
+       "mean_forecast": 0.998514,
+       "n": 391,
+       "observed": 0.994885,
+       "to": 1.0
+      }
+     ],
+     "reliability_before": [
+      {
+       "from": 0.0,
+       "mean_forecast": 0.001203,
+       "n": 252,
+       "observed": 0.0,
+       "to": 0.003
+      },
+      {
+       "from": 0.003,
+       "mean_forecast": 0.005452,
+       "n": 177,
+       "observed": 0.0,
+       "to": 0.01
+      },
+      {
+       "from": 0.01,
+       "mean_forecast": 0.024241,
+       "n": 222,
+       "observed": 0.0,
+       "to": 0.05
+      },
+      {
+       "from": 0.05,
+       "mean_forecast": 0.106711,
+       "n": 201,
+       "observed": 0.00995,
+       "to": 0.2
+      },
+      {
+       "from": 0.2,
+       "mean_forecast": 0.287737,
+       "n": 112,
+       "observed": 0.375,
+       "to": 0.4
+      },
+      {
+       "from": 0.4,
+       "mean_forecast": 0.485863,
+       "n": 73,
+       "observed": 0.794521,
+       "to": 0.6
+      },
+      {
+       "from": 0.6,
+       "mean_forecast": 0.691982,
+       "n": 83,
+       "observed": 0.73494,
+       "to": 0.8
+      },
+      {
+       "from": 0.8,
+       "mean_forecast": 0.881044,
+       "n": 91,
+       "observed": 0.824176,
+       "to": 0.95
+      },
+      {
+       "from": 0.95,
+       "mean_forecast": 0.973406,
+       "n": 80,
+       "observed": 0.9125,
+       "to": 0.99
+      },
+      {
+       "from": 0.99,
+       "mean_forecast": 0.993917,
+       "n": 30,
+       "observed": 1.0,
+       "to": 0.997
+      },
+      {
+       "from": 0.997,
+       "mean_forecast": 0.999561,
+       "n": 359,
+       "observed": 1.0,
+       "to": 1.0
+      }
+     ],
+     "verified": true
+    }
+   },
+   "tminus60": {
+    "rank12": {
+     "after": {
+      "brier": 0.13636861,
+      "log_loss": 0.4317718,
+      "n": 588
+     },
+     "before": {
+      "brier": 0.13788707,
+      "log_loss": 0.43101178,
+      "n": 588
+     },
+     "cohort_places": [
+      2,
+      22
+     ],
+     "near_in_bounds": true,
+     "near_values": {
+      "max": 0.8791360637019825,
+      "min": 0.17259057232570138,
+      "n": 308
+     },
+     "reliability_after": [
+      {
+       "from": 0.01,
+       "mean_forecast": 0.046094,
+       "n": 1,
+       "observed": 0.0,
+       "to": 0.05
+      },
+      {
+       "from": 0.05,
+       "mean_forecast": 0.117768,
+       "n": 150,
+       "observed": 0.02,
+       "to": 0.2
+      },
+      {
+       "from": 0.2,
+       "mean_forecast": 0.285072,
+       "n": 102,
+       "observed": 0.343137,
+       "to": 0.4
+      },
+      {
+       "from": 0.4,
+       "mean_forecast": 0.49911,
+       "n": 83,
+       "observed": 0.698795,
+       "to": 0.6
+      },
+      {
+       "from": 0.6,
+       "mean_forecast": 0.71335,
+       "n": 69,
+       "observed": 0.811594,
+       "to": 0.8
+      },
+      {
+       "from": 0.8,
+       "mean_forecast": 0.888235,
+       "n": 95,
+       "observed": 0.768421,
+       "to": 0.95
+      },
+      {
+       "from": 0.95,
+       "mean_forecast": 0.975689,
+       "n": 69,
+       "observed": 0.927536,
+       "to": 0.99
+      },
+      {
+       "from": 0.99,
+       "mean_forecast": 0.992415,
+       "n": 19,
+       "observed": 1.0,
+       "to": 0.997
+      }
+     ],
+     "reliability_before": [
+      {
+       "from": 0.05,
+       "mean_forecast": 0.121283,
+       "n": 159,
+       "observed": 0.025157,
+       "to": 0.2
+      },
+      {
+       "from": 0.2,
+       "mean_forecast": 0.292701,
+       "n": 107,
+       "observed": 0.383178,
+       "to": 0.4
+      },
+      {
+       "from": 0.4,
+       "mean_forecast": 0.486114,
+       "n": 70,
+       "observed": 0.728571,
+       "to": 0.6
+      },
+      {
+       "from": 0.6,
+       "mean_forecast": 0.698143,
+       "n": 84,
+       "observed": 0.761905,
+       "to": 0.8
+      },
+      {
+       "from": 0.8,
+       "mean_forecast": 0.883382,
+       "n": 85,
+       "observed": 0.811765,
+       "to": 0.95
+      },
+      {
+       "from": 0.95,
+       "mean_forecast": 0.972703,
+       "n": 79,
+       "observed": 0.949367,
+       "to": 0.99
+      },
+      {
+       "from": 0.99,
+       "mean_forecast": 0.991,
+       "n": 4,
+       "observed": 1.0,
+       "to": 0.997
+      }
+     ],
+     "verified": true
+    },
+    "rank4": {
+     "after": {
+      "brier": 0.13064906,
+      "log_loss": 0.39978866,
+      "n": 392
+     },
+     "before": {
+      "brier": 0.13830545,
+      "log_loss": 0.42687515,
+      "n": 392
+     },
+     "cohort_places": [
+      1,
+      14
+     ],
+     "near_in_bounds": true,
+     "near_values": {
+      "max": 0.8771515532523799,
+      "min": 0.0691242060954072,
+      "n": 252
+     },
+     "reliability_after": [
+      {
+       "from": 0.003,
+       "mean_forecast": 0.007836,
+       "n": 3,
+       "observed": 0.0,
+       "to": 0.01
+      },
+      {
+       "from": 0.01,
+       "mean_forecast": 0.026067,
+       "n": 107,
+       "observed": 0.009346,
+       "to": 0.05
+      },
+      {
+       "from": 0.05,
+       "mean_forecast": 0.111496,
+       "n": 102,
+       "observed": 0.107843,
+       "to": 0.2
+      },
+      {
+       "from": 0.2,
+       "mean_forecast": 0.299904,
+       "n": 63,
+       "observed": 0.349206,
+       "to": 0.4
+      },
+      {
+       "from": 0.4,
+       "mean_forecast": 0.504951,
+       "n": 38,
+       "observed": 0.552632,
+       "to": 0.6
+      },
+      {
+       "from": 0.6,
+       "mean_forecast": 0.692213,
+       "n": 51,
+       "observed": 0.647059,
+       "to": 0.8
+      },
+      {
+       "from": 0.8,
+       "mean_forecast": 0.837284,
+       "n": 28,
+       "observed": 0.821429,
+       "to": 0.95
+      }
+     ],
+     "reliability_before": [
+      {
+       "from": 0.01,
+       "mean_forecast": 0.0485,
+       "n": 1,
+       "observed": 0.0,
+       "to": 0.05
+      },
+      {
+       "from": 0.05,
+       "mean_forecast": 0.114418,
+       "n": 188,
+       "observed": 0.042553,
+       "to": 0.2
+      },
+      {
+       "from": 0.2,
+       "mean_forecast": 0.288552,
+       "n": 97,
+       "observed": 0.329897,
+       "to": 0.4
+      },
+      {
+       "from": 0.4,
+       "mean_forecast": 0.482885,
+       "n": 78,
+       "observed": 0.615385,
+       "to": 0.6
+      },
+      {
+       "from": 0.6,
+       "mean_forecast": 0.625982,
+       "n": 28,
+       "observed": 0.821429,
+       "to": 0.8
+      }
+     ],
+     "verified": true
+    },
+    "top25": {
+     "after": {
+      "brier": 0.04080315,
+      "log_loss": 0.13262134,
+      "n": 1680
+     },
+     "before": {
+      "brier": 0.04993305,
+      "log_loss": 0.16127645,
+      "n": 1680
+     },
+     "cohort_places": null,
+     "reliability_after": [
+      {
+       "from": 0.0,
+       "mean_forecast": 0.000676,
+       "n": 861,
+       "observed": 0.001161,
+       "to": 0.003
+      },
+      {
+       "from": 0.05,
+       "mean_forecast": 0.086836,
+       "n": 25,
+       "observed": 0.12,
+       "to": 0.2
+      },
+      {
+       "from": 0.2,
+       "mean_forecast": 0.310501,
+       "n": 36,
+       "observed": 0.277778,
+       "to": 0.4
+      },
+      {
+       "from": 0.4,
+       "mean_forecast": 0.489183,
+       "n": 4,
+       "observed": 0.75,
+       "to": 0.6
+      },
+      {
+       "from": 0.6,
+       "mean_forecast": 0.740395,
+       "n": 205,
+       "observed": 0.746341,
+       "to": 0.8
+      },
+      {
+       "from": 0.8,
+       "mean_forecast": 0.877901,
+       "n": 132,
+       "observed": 0.878788,
+       "to": 0.95
+      },
+      {
+       "from": 0.95,
+       "mean_forecast": 0.95122,
+       "n": 6,
+       "observed": 0.666667,
+       "to": 0.99
+      },
+      {
+       "from": 0.997,
+       "mean_forecast": 0.998584,
+       "n": 411,
+       "observed": 0.997567,
+       "to": 1.0
+      }
+     ],
+     "reliability_before": [
+      {
+       "from": 0.0,
+       "mean_forecast": 0.00113,
+       "n": 276,
+       "observed": 0.0,
+       "to": 0.003
+      },
+      {
+       "from": 0.003,
+       "mean_forecast": 0.005568,
+       "n": 168,
+       "observed": 0.0,
+       "to": 0.01
+      },
+      {
+       "from": 0.01,
+       "mean_forecast": 0.025208,
+       "n": 221,
+       "observed": 0.0,
+       "to": 0.05
+      },
+      {
+       "from": 0.05,
+       "mean_forecast": 0.111773,
+       "n": 198,
+       "observed": 0.005051,
+       "to": 0.2
+      },
+      {
+       "from": 0.2,
+       "mean_forecast": 0.295149,
+       "n": 101,
+       "observed": 0.465347,
+       "to": 0.4
+      },
+      {
+       "from": 0.4,
+       "mean_forecast": 0.486889,
+       "n": 72,
+       "observed": 0.763889,
+       "to": 0.6
+      },
+      {
+       "from": 0.6,
+       "mean_forecast": 0.696899,
+       "n": 84,
+       "observed": 0.678571,
+       "to": 0.8
+      },
+      {
+       "from": 0.8,
+       "mean_forecast": 0.883094,
+       "n": 85,
+       "observed": 0.847059,
+       "to": 0.95
+      },
+      {
+       "from": 0.95,
+       "mean_forecast": 0.97224,
+       "n": 75,
+       "observed": 0.906667,
+       "to": 0.99
+      },
+      {
+       "from": 0.99,
+       "mean_forecast": 0.993757,
+       "n": 37,
+       "observed": 1.0,
+       "to": 0.997
+      },
+      {
+       "from": 0.997,
+       "mean_forecast": 0.999537,
+       "n": 363,
+       "observed": 1.0,
+       "to": 1.0
+      }
+     ],
+     "verified": true
+    }
+   }
+  },
+  "criterion": "leave-one-season-out, temperature and map both fitted without the season: log loss lower than the raw column's and Brier score no higher; for rank <= 4 and rank <= 12, measured on teams within ten places of the rank in the prior release, with no value for a team within five places below 0.01 or above 0.99"
+ }
+}

@@ -1,0 +1,96 @@
+{
+ "examples": 36,
+ "model": "orders drawn one team at a time with chance proportional to exp(-place / tau)",
+ "season": 2026,
+ "temperatures": {
+  "baseline1": {
+   "sun0200": {
+    "final": {
+     "log_likelihood": -110.17418317602687,
+     "picks": 75,
+     "releases": 3,
+     "tau": 2.0617310390473063
+    },
+    "opening": {
+     "log_likelihood": -123.96928933888758,
+     "picks": 75,
+     "releases": 3,
+     "tau": 2.4446977180035003
+    },
+    "weekly": {
+     "log_likelihood": -442.01387066678456,
+     "picks": 300,
+     "releases": 12,
+     "tau": 2.051683915118227
+    }
+   },
+   "tminus60": {
+    "final": {
+     "log_likelihood": -110.17418317602687,
+     "picks": 75,
+     "releases": 3,
+     "tau": 2.0617310390473063
+    },
+    "opening": {
+     "log_likelihood": -123.96928933888758,
+     "picks": 75,
+     "releases": 3,
+     "tau": 2.4446977180035003
+    },
+    "weekly": {
+     "log_likelihood": -442.01387066678456,
+     "picks": 300,
+     "releases": 12,
+     "tau": 2.051683915118227
+    }
+   }
+  },
+  "baseline2": {
+   "sun0200": {
+    "final": {
+     "log_likelihood": -110.17418317602687,
+     "picks": 75,
+     "releases": 3,
+     "tau": 2.0617310390473063
+    },
+    "opening": {
+     "log_likelihood": -123.96928933888758,
+     "picks": 75,
+     "releases": 3,
+     "tau": 2.4446977180035003
+    },
+    "weekly": {
+     "log_likelihood": -442.01387066678456,
+     "picks": 300,
+     "releases": 12,
+     "tau": 2.051683915118227
+    }
+   },
+   "tminus60": {
+    "final": {
+     "log_likelihood": -110.17418317602687,
+     "picks": 75,
+     "releases": 3,
+     "tau": 2.0617310390473063
+    },
+    "opening": {
+     "log_likelihood": -123.96928933888758,
+     "picks": 75,
+     "releases": 3,
+     "tau": 2.4446977180035003
+    },
+    "weekly": {
+     "log_likelihood": -442.01387066678456,
+     "picks": 300,
+     "releases": 12,
+     "tau": 2.051683915118227
+    }
+   }
+  }
+ },
+ "trained_on": [
+  2023,
+  2024,
+  2025
+ ]
+}
