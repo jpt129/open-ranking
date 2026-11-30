@@ -23,7 +23,7 @@ class Placed:
     position: int  # final place, 1 first
     initial: int  # starting position
     losses: int  # since the anchor
-    adjusted: int  # initial + 5 per loss
+    adjusted: float  # initial + 5 per loss (a named weekly model may use another step)
 
 
 def ap_order(ap: pl.DataFrame) -> list[tuple[int, str, int]]:
@@ -144,10 +144,13 @@ def losses_since(
     return out
 
 
-def baseline2(initial: Sequence[str], losses: Mapping[str, int]) -> list[Placed]:
-    """Add five places per loss, then sort by adjusted position and starting order."""
+def baseline2(initial: Sequence[str], losses: Mapping[str, int], step: float = LOSS_STEP) -> list[Placed]:
+    """Add five places per loss, then sort by adjusted position and starting order.
+
+    Baseline 2 is always five. `step` is for a named weekly model published beside it (SC-06).
+    """
     scored = [
-        (place + LOSS_STEP * losses.get(team, 0), place, team) for place, team in enumerate(initial, start=1)
+        (place + step * losses.get(team, 0), place, team) for place, team in enumerate(initial, start=1)
     ]
     return [
         Placed(team, position, place, losses.get(team, 0), adjusted)

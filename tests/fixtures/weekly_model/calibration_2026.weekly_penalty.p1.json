@@ -1,0 +1,769 @@
+{
+ "bounds_near_rank": [
+  0.01,
+  0.99
+ ],
+ "code_hash": "fixture",
+ "fitted_on_kind": "weekly",
+ "floor": 0.001,
+ "label": "Calibrated: a disclosure column, not a promoted model. Both columns are scored.",
+ "maps": {
+  "sun0200": {
+   "rank12": {
+    "intercept": 0.02800002452119088,
+    "kind": "logistic",
+    "n": 588,
+    "slope": 5.0611677490156985
+   },
+   "rank4": {
+    "intercept": -0.1679999805936916,
+    "kind": "logistic",
+    "n": 392,
+    "slope": 3.707446355799481
+   },
+   "top25": {
+    "hi": [
+     0.001,
+     0.999
+    ],
+    "kind": "isotonic",
+    "lo": [
+     0.001,
+     0.999
+    ],
+    "n": 1400,
+    "value": [
+     0.0007132667617689016,
+     0.9992867332382311
+    ]
+   }
+  },
+  "tminus60": {
+   "rank12": {
+    "intercept": 0.02800002452119088,
+    "kind": "logistic",
+    "n": 588,
+    "slope": 5.0611677490156985
+   },
+   "rank4": {
+    "intercept": -0.1679999805936916,
+    "kind": "logistic",
+    "n": 392,
+    "slope": 3.707446355799481
+   },
+   "top25": {
+    "hi": [
+     0.001,
+     0.999
+    ],
+    "kind": "isotonic",
+    "lo": [
+     0.001,
+     0.999
+    ],
+    "n": 1400,
+    "value": [
+     0.0007132667617689016,
+     0.9992867332382311
+    ]
+   }
+  }
+ },
+ "model": "top 25: isotonic map of the raw published probability over every team; rank <= 4 and rank <= 12: logistic map on its logit, for teams near the rank; one map per cutoff",
+ "near_width": 5,
+ "paths": 500,
+ "penalty_sha256": "d0a88f1ebcb0a34db17d9fd3f444bde37b684d8c7d78f7c13c56804ddd0eef36",
+ "season": 2026,
+ "status": "proposal: not loaded by any issue; adopted only by a new parameter file after review",
+ "store_read_as_of": "2026-11-20T00:00:00+00:00",
+ "taus": {
+  "sun0200": 0.05000000623914795,
+  "tminus60": 0.05000000623914795
+ },
+ "trained_on": [
+  2014,
+  2015,
+  2016,
+  2017,
+  2018,
+  2019,
+  2020
+ ],
+ "verification": {
+  "cells": {
+   "sun0200": {
+    "rank12": {
+     "after": {
+      "brier": 1e-06,
+      "log_loss": 0.0010005,
+      "n": 588
+     },
+     "before": {
+      "brier": 1e-06,
+      "log_loss": 0.0010005,
+      "n": 588
+     },
+     "cohort_places": [
+      2,
+      22
+     ],
+     "near_in_bounds": false,
+     "near_values": {
+      "max": 0.999,
+      "min": 0.001,
+      "n": 308
+     },
+     "reliability_after": [
+      {
+       "from": 0.0,
+       "mean_forecast": 0.001,
+       "n": 280,
+       "observed": 0.0,
+       "to": 0.003
+      },
+      {
+       "from": 0.997,
+       "mean_forecast": 0.999,
+       "n": 308,
+       "observed": 1.0,
+       "to": 1.0
+      }
+     ],
+     "reliability_before": [
+      {
+       "from": 0.0,
+       "mean_forecast": 0.001,
+       "n": 280,
+       "observed": 0.0,
+       "to": 0.003
+      },
+      {
+       "from": 0.997,
+       "mean_forecast": 0.999,
+       "n": 308,
+       "observed": 1.0,
+       "to": 1.0
+      }
+     ],
+     "verified": false
+    },
+    "rank4": {
+     "after": {
+      "brier": 1e-06,
+      "log_loss": 0.0010005,
+      "n": 392
+     },
+     "before": {
+      "brier": 1e-06,
+      "log_loss": 0.0010005,
+      "n": 392
+     },
+     "cohort_places": [
+      1,
+      14
+     ],
+     "near_in_bounds": false,
+     "near_values": {
+      "max": 0.999,
+      "min": 0.001,
+      "n": 252
+     },
+     "reliability_after": [
+      {
+       "from": 0.0,
+       "mean_forecast": 0.001,
+       "n": 280,
+       "observed": 0.0,
+       "to": 0.003
+      },
+      {
+       "from": 0.997,
+       "mean_forecast": 0.999,
+       "n": 112,
+       "observed": 1.0,
+       "to": 1.0
+      }
+     ],
+     "reliability_before": [
+      {
+       "from": 0.0,
+       "mean_forecast": 0.001,
+       "n": 280,
+       "observed": 0.0,
+       "to": 0.003
+      },
+      {
+       "from": 0.997,
+       "mean_forecast": 0.999,
+       "n": 112,
+       "observed": 1.0,
+       "to": 1.0
+      }
+     ],
+     "verified": false
+    },
+    "top25": {
+     "after": {
+      "brier": 1e-06,
+      "log_loss": 0.0010005,
+      "n": 1400
+     },
+     "before": {
+      "brier": 1e-06,
+      "log_loss": 0.0010005,
+      "n": 1400
+     },
+     "cohort_places": null,
+     "reliability_after": [
+      {
+       "from": 0.0,
+       "mean_forecast": 0.001,
+       "n": 700,
+       "observed": 0.0,
+       "to": 0.003
+      },
+      {
+       "from": 0.997,
+       "mean_forecast": 0.999,
+       "n": 700,
+       "observed": 1.0,
+       "to": 1.0
+      }
+     ],
+     "reliability_before": [
+      {
+       "from": 0.0,
+       "mean_forecast": 0.001,
+       "n": 700,
+       "observed": 0.0,
+       "to": 0.003
+      },
+      {
+       "from": 0.997,
+       "mean_forecast": 0.999,
+       "n": 700,
+       "observed": 1.0,
+       "to": 1.0
+      }
+     ],
+     "verified": false
+    }
+   },
+   "tminus60": {
+    "rank12": {
+     "after": {
+      "brier": 1e-06,
+      "log_loss": 0.0010005,
+      "n": 588
+     },
+     "before": {
+      "brier": 1e-06,
+      "log_loss": 0.0010005,
+      "n": 588
+     },
+     "cohort_places": [
+      2,
+      22
+     ],
+     "near_in_bounds": false,
+     "near_values": {
+      "max": 0.999,
+      "min": 0.001,
+      "n": 308
+     },
+     "reliability_after": [
+      {
+       "from": 0.0,
+       "mean_forecast": 0.001,
+       "n": 280,
+       "observed": 0.0,
+       "to": 0.003
+      },
+      {
+       "from": 0.997,
+       "mean_forecast": 0.999,
+       "n": 308,
+       "observed": 1.0,
+       "to": 1.0
+      }
+     ],
+     "reliability_before": [
+      {
+       "from": 0.0,
+       "mean_forecast": 0.001,
+       "n": 280,
+       "observed": 0.0,
+       "to": 0.003
+      },
+      {
+       "from": 0.997,
+       "mean_forecast": 0.999,
+       "n": 308,
+       "observed": 1.0,
+       "to": 1.0
+      }
+     ],
+     "verified": false
+    },
+    "rank4": {
+     "after": {
+      "brier": 1e-06,
+      "log_loss": 0.0010005,
+      "n": 392
+     },
+     "before": {
+      "brier": 1e-06,
+      "log_loss": 0.0010005,
+      "n": 392
+     },
+     "cohort_places": [
+      1,
+      14
+     ],
+     "near_in_bounds": false,
+     "near_values": {
+      "max": 0.999,
+      "min": 0.001,
+      "n": 252
+     },
+     "reliability_after": [
+      {
+       "from": 0.0,
+       "mean_forecast": 0.001,
+       "n": 280,
+       "observed": 0.0,
+       "to": 0.003
+      },
+      {
+       "from": 0.997,
+       "mean_forecast": 0.999,
+       "n": 112,
+       "observed": 1.0,
+       "to": 1.0
+      }
+     ],
+     "reliability_before": [
+      {
+       "from": 0.0,
+       "mean_forecast": 0.001,
+       "n": 280,
+       "observed": 0.0,
+       "to": 0.003
+      },
+      {
+       "from": 0.997,
+       "mean_forecast": 0.999,
+       "n": 112,
+       "observed": 1.0,
+       "to": 1.0
+      }
+     ],
+     "verified": false
+    },
+    "top25": {
+     "after": {
+      "brier": 1e-06,
+      "log_loss": 0.0010005,
+      "n": 1400
+     },
+     "before": {
+      "brier": 1e-06,
+      "log_loss": 0.0010005,
+      "n": 1400
+     },
+     "cohort_places": null,
+     "reliability_after": [
+      {
+       "from": 0.0,
+       "mean_forecast": 0.001,
+       "n": 700,
+       "observed": 0.0,
+       "to": 0.003
+      },
+      {
+       "from": 0.997,
+       "mean_forecast": 0.999,
+       "n": 700,
+       "observed": 1.0,
+       "to": 1.0
+      }
+     ],
+     "reliability_before": [
+      {
+       "from": 0.0,
+       "mean_forecast": 0.001,
+       "n": 700,
+       "observed": 0.0,
+       "to": 0.003
+      },
+      {
+       "from": 0.997,
+       "mean_forecast": 0.999,
+       "n": 700,
+       "observed": 1.0,
+       "to": 1.0
+      }
+     ],
+     "verified": false
+    }
+   }
+  },
+  "criterion": "leave-one-season-out, temperature and map both fitted without the season: log loss lower than the raw column's and Brier score no higher; for rank <= 4 and rank <= 12, measured on teams within ten places of the rank in the prior release, with no value for a team within five places below 0.01 or above 0.99",
+  "penalty_by_left_out_season": {
+   "2014": {
+    "sun0200": 8.0,
+    "tminus60": 6.0
+   },
+   "2015": {
+    "sun0200": 8.0,
+    "tminus60": 6.0
+   },
+   "2016": {
+    "sun0200": 8.0,
+    "tminus60": 6.0
+   },
+   "2017": {
+    "sun0200": 8.0,
+    "tminus60": 6.0
+   },
+   "2018": {
+    "sun0200": 8.0,
+    "tminus60": 6.0
+   },
+   "2019": {
+    "sun0200": 8.0,
+    "tminus60": 6.0
+   },
+   "2020": {
+    "sun0200": 8.0,
+    "tminus60": 6.0
+   }
+  },
+  "penalty_refitted_per_left_out_season": true
+ },
+ "verification_with_penalty_held": {
+  "cells": {
+   "sun0200": {
+    "rank12": {
+     "after": {
+      "brier": 1e-06,
+      "log_loss": 0.0010005,
+      "n": 588
+     },
+     "before": {
+      "brier": 1e-06,
+      "log_loss": 0.0010005,
+      "n": 588
+     },
+     "cohort_places": [
+      2,
+      22
+     ],
+     "near_in_bounds": false,
+     "near_values": {
+      "max": 0.999,
+      "min": 0.001,
+      "n": 308
+     },
+     "reliability_after": [
+      {
+       "from": 0.0,
+       "mean_forecast": 0.001,
+       "n": 280,
+       "observed": 0.0,
+       "to": 0.003
+      },
+      {
+       "from": 0.997,
+       "mean_forecast": 0.999,
+       "n": 308,
+       "observed": 1.0,
+       "to": 1.0
+      }
+     ],
+     "reliability_before": [
+      {
+       "from": 0.0,
+       "mean_forecast": 0.001,
+       "n": 280,
+       "observed": 0.0,
+       "to": 0.003
+      },
+      {
+       "from": 0.997,
+       "mean_forecast": 0.999,
+       "n": 308,
+       "observed": 1.0,
+       "to": 1.0
+      }
+     ],
+     "verified": false
+    },
+    "rank4": {
+     "after": {
+      "brier": 1e-06,
+      "log_loss": 0.0010005,
+      "n": 392
+     },
+     "before": {
+      "brier": 1e-06,
+      "log_loss": 0.0010005,
+      "n": 392
+     },
+     "cohort_places": [
+      1,
+      14
+     ],
+     "near_in_bounds": false,
+     "near_values": {
+      "max": 0.999,
+      "min": 0.001,
+      "n": 252
+     },
+     "reliability_after": [
+      {
+       "from": 0.0,
+       "mean_forecast": 0.001,
+       "n": 280,
+       "observed": 0.0,
+       "to": 0.003
+      },
+      {
+       "from": 0.997,
+       "mean_forecast": 0.999,
+       "n": 112,
+       "observed": 1.0,
+       "to": 1.0
+      }
+     ],
+     "reliability_before": [
+      {
+       "from": 0.0,
+       "mean_forecast": 0.001,
+       "n": 280,
+       "observed": 0.0,
+       "to": 0.003
+      },
+      {
+       "from": 0.997,
+       "mean_forecast": 0.999,
+       "n": 112,
+       "observed": 1.0,
+       "to": 1.0
+      }
+     ],
+     "verified": false
+    },
+    "top25": {
+     "after": {
+      "brier": 1e-06,
+      "log_loss": 0.0010005,
+      "n": 1400
+     },
+     "before": {
+      "brier": 1e-06,
+      "log_loss": 0.0010005,
+      "n": 1400
+     },
+     "cohort_places": null,
+     "reliability_after": [
+      {
+       "from": 0.0,
+       "mean_forecast": 0.001,
+       "n": 700,
+       "observed": 0.0,
+       "to": 0.003
+      },
+      {
+       "from": 0.997,
+       "mean_forecast": 0.999,
+       "n": 700,
+       "observed": 1.0,
+       "to": 1.0
+      }
+     ],
+     "reliability_before": [
+      {
+       "from": 0.0,
+       "mean_forecast": 0.001,
+       "n": 700,
+       "observed": 0.0,
+       "to": 0.003
+      },
+      {
+       "from": 0.997,
+       "mean_forecast": 0.999,
+       "n": 700,
+       "observed": 1.0,
+       "to": 1.0
+      }
+     ],
+     "verified": false
+    }
+   },
+   "tminus60": {
+    "rank12": {
+     "after": {
+      "brier": 1e-06,
+      "log_loss": 0.0010005,
+      "n": 588
+     },
+     "before": {
+      "brier": 1e-06,
+      "log_loss": 0.0010005,
+      "n": 588
+     },
+     "cohort_places": [
+      2,
+      22
+     ],
+     "near_in_bounds": false,
+     "near_values": {
+      "max": 0.999,
+      "min": 0.001,
+      "n": 308
+     },
+     "reliability_after": [
+      {
+       "from": 0.0,
+       "mean_forecast": 0.001,
+       "n": 280,
+       "observed": 0.0,
+       "to": 0.003
+      },
+      {
+       "from": 0.997,
+       "mean_forecast": 0.999,
+       "n": 308,
+       "observed": 1.0,
+       "to": 1.0
+      }
+     ],
+     "reliability_before": [
+      {
+       "from": 0.0,
+       "mean_forecast": 0.001,
+       "n": 280,
+       "observed": 0.0,
+       "to": 0.003
+      },
+      {
+       "from": 0.997,
+       "mean_forecast": 0.999,
+       "n": 308,
+       "observed": 1.0,
+       "to": 1.0
+      }
+     ],
+     "verified": false
+    },
+    "rank4": {
+     "after": {
+      "brier": 1e-06,
+      "log_loss": 0.0010005,
+      "n": 392
+     },
+     "before": {
+      "brier": 1e-06,
+      "log_loss": 0.0010005,
+      "n": 392
+     },
+     "cohort_places": [
+      1,
+      14
+     ],
+     "near_in_bounds": false,
+     "near_values": {
+      "max": 0.999,
+      "min": 0.001,
+      "n": 252
+     },
+     "reliability_after": [
+      {
+       "from": 0.0,
+       "mean_forecast": 0.001,
+       "n": 280,
+       "observed": 0.0,
+       "to": 0.003
+      },
+      {
+       "from": 0.997,
+       "mean_forecast": 0.999,
+       "n": 112,
+       "observed": 1.0,
+       "to": 1.0
+      }
+     ],
+     "reliability_before": [
+      {
+       "from": 0.0,
+       "mean_forecast": 0.001,
+       "n": 280,
+       "observed": 0.0,
+       "to": 0.003
+      },
+      {
+       "from": 0.997,
+       "mean_forecast": 0.999,
+       "n": 112,
+       "observed": 1.0,
+       "to": 1.0
+      }
+     ],
+     "verified": false
+    },
+    "top25": {
+     "after": {
+      "brier": 1e-06,
+      "log_loss": 0.0010005,
+      "n": 1400
+     },
+     "before": {
+      "brier": 1e-06,
+      "log_loss": 0.0010005,
+      "n": 1400
+     },
+     "cohort_places": null,
+     "reliability_after": [
+      {
+       "from": 0.0,
+       "mean_forecast": 0.001,
+       "n": 700,
+       "observed": 0.0,
+       "to": 0.003
+      },
+      {
+       "from": 0.997,
+       "mean_forecast": 0.999,
+       "n": 700,
+       "observed": 1.0,
+       "to": 1.0
+      }
+     ],
+     "reliability_before": [
+      {
+       "from": 0.0,
+       "mean_forecast": 0.001,
+       "n": 700,
+       "observed": 0.0,
+       "to": 0.003
+      },
+      {
+       "from": 0.997,
+       "mean_forecast": 0.999,
+       "n": 700,
+       "observed": 1.0,
+       "to": 1.0
+      }
+     ],
+     "verified": false
+    }
+   }
+  },
+  "criterion": "leave-one-season-out, temperature and map both fitted without the season: log loss lower than the raw column's and Brier score no higher; for rank <= 4 and rank <= 12, measured on teams within ten places of the rank in the prior release, with no value for a team within five places below 0.01 or above 0.99"
+ },
+ "weekly_penalty": {
+  "sun0200": 8.0,
+  "tminus60": 6.0
+ }
+}

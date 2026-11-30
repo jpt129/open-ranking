@@ -128,7 +128,7 @@ Defined terms [S-e]:
 
 **SC-05 [P] Distribution.** Sample 10,000 ordered lists with a recorded random seed. Count each team's rank frequencies, grouping lower ranks as "outside 25". If a team's median is outside the published list, print that category. Produce pairwise probabilities for bubble comparisons. Any sampling temperature is calibrated on earlier validation folds. Public outputs: median rank category, probability of entering the top 25, and probabilities at the bye and hosting cutoffs.
 
-**SC-06 [P] Expansion.** Season-varying weights, AP-history priors, team effects, injury status, a boosted ranker and coded chair remarks are tried one at a time. Each feature is dated. Post-reveal comments first become eligible at the following issue. A component is added only under VT-14.
+**SC-06 [P] Expansion.** Season-varying weights, AP-history priors, team effects, injury status, a boosted ranker and coded chair remarks are tried one at a time. Each feature is dated. Post-reveal comments first become eligible at the following issue. A component is added only under VT-14. A named model may be published beside the baseline as a prospective challenger when its primary held-out score passes and it feeds nothing else in the edition: the headline forecast, the bubble cohort, the field and the Committee Gap stay on the baseline. It becomes the headline only after VT-14 is met in full. The edition carries the referee's label word for word. (Ruled by John, 28 Nov 2026.)
 
 ## FF — Final-field forecast (p. 6)
 

@@ -80,6 +80,60 @@ def _field(doc: Mapping[str, Any]) -> dict[str, Any] | None:
     return out
 
 
+def _challenger(
+    block: Mapping[str, Any], actual: Sequence[str], teams: set[str], prior: Sequence[str] | None
+) -> dict[str, Any]:
+    """A named model's card (SC-06): the same rank score as the baselines, against the same list.
+
+    It is a challenger and is kept out of `models`. A block that did not apply, or that cannot be scored,
+    is reported as not scored with the reason; it never costs the baselines their scores.
+    """
+    card: dict[str, Any] = {
+        "role": "challenger",
+        "name": block.get("name"),
+        "label": f"challenger: {block.get('name')}",
+        "referee_label": block.get("label"),
+        "params_sha256": block.get("params_sha256"),
+    }
+    if not block.get("applies"):
+        why = block.get("reason") or block.get("error") or "the edition gives no reason"
+        return card | {"scored": False, "why": why}
+    try:
+        rows = block["rows"]
+        order = [str(r["team_id"]) for r in rows]
+        if set(order) != teams:
+            raise ValueError("the challenger and Baseline 2 do not cover the same teams")
+        paths = block["paths"]
+        forecast = {str(r["team_id"]): cumulative_from_counts(r["rank_counts"], paths) for r in rows}
+        scored = score_weekly("named_model", order, forecast, actual, order, prior=prior)
+        calibrated = {
+            str(r["team_id"]): r["calibrated"]["p_top25"]
+            for r in rows
+            if "p_top25" in (r.get("calibrated") or {})
+        }
+        column = (
+            top25_scores({str(r["team_id"]): r["p_top25"] for r in rows}, calibrated, actual=actual)
+            if calibrated
+            else None
+        )
+    except (KeyError, TypeError, ValueError) as error:
+        return card | {"scored": False, "why": f"{type(error).__name__}: {error}"}
+    return scored | card | {"scored": True, "forecast": "sampled ranks", "top25_column": column}
+
+
+def fitted_status(editions: Sequence[Mapping[str, Any]]) -> tuple[str, list[str]]:
+    """What the scorecard says about a fitted model: nothing new unless an edition carried a challenger."""
+    names = sorted({str(e["challenger"]["name"]) for e in editions if e.get("challenger")})
+    if not names:
+        return "not issued", list(NOTES)
+    told = (
+        f"No fitted model was the headline. {', '.join(names)} was issued beside the two baselines as a "
+        "challenger, not the headline; it is graded on its own card and is not counted among the baselines."
+    )
+    notes = [told if "fitted model was not issued" in note else note for note in NOTES]
+    return "not issued as the headline; a challenger was issued beside the baselines", notes
+
+
 def score_edition(
     doc: Mapping[str, Any], actual: Sequence[str], *, prior: Sequence[str] | None
 ) -> dict[str, Any]:
@@ -116,7 +170,11 @@ def score_edition(
             column = top25_scores({r["team_id"]: r["p_top25"] for r in rows}, calibrated, actual=actual)
         except ValueError as error:
             raise ScoreRefused(f"P(top 25) column: {error}") from error
-    return {"models": models, "top25_column": column, "field": _field(doc)}
+    out = {"models": models, "top25_column": column, "field": _field(doc)}
+    block = doc["forecasts"].get("named_model")
+    if block is not None:  # only an edition issued with a named model has this key
+        out["challenger"] = _challenger(block, actual, set(orders["baseline2"]), prior)
+    return out
 
 
 def not_prospective(
@@ -538,12 +596,12 @@ def build_scorecard(
         "actual": actual,
         "actual_sha256": hashlib.sha256(canonical(actual)).hexdigest(),
         "names": {team: names.get(team, team) for team in actual},
-        "fitted_model": "not issued",
+        "fitted_model": fitted_status(editions)[0],
         "prospective_editions": sum(1 for e in editions if e["prospective"]),
         "editions": editions,
         "field_outcome": field_outcome,
         "code_hash": code_hash,
-        "notes": list(NOTES),
+        "notes": fitted_status(editions)[1],
     }
     body = canonical(document)
     return Scorecard(scorecard_id, document, body, hashlib.sha256(body).hexdigest())
