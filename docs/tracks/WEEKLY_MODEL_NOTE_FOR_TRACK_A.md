@@ -1,8 +1,10 @@
 # Weekly-model draft: note for the issue track (Track A)
 
 From Track B, 29 Nov 2026. Branch `weekly-model-draft`, rebased on main at `6bd21d0`. Track A reviews and
-merges; Track B does not. If it is not merged and rehearsed on Actions by 18:00 ET Monday 30 Nov, Issue 2
-goes out exactly as Issue 1 did, and nothing here is needed.
+merges; Track B does not. **Gates (John, 30 Nov): merged and rehearsed on Actions by 10:00 ET Tuesday
+1 Dec; the adopt command run by 12:00 ET Tuesday.** Otherwise Issue 2 goes out exactly as Issue 1 did, and
+nothing here is needed. The branch is on origin; `ci.yml` runs on pull requests and pushes to main only,
+so CI has not run on it. Track B has not opened a pull request.
 
 ## What it is
 
@@ -29,8 +31,8 @@ From a clean, committed tree (the command refuses otherwise), once:
 
 ```
 uv run cfp forecast adopt-weekly-model --season 2026 \
-  --name "<public name, John's choice>" \
-  --version "<model version, as announced>" \
+  --name "Weekly challenger: fitted loss penalty" \
+  --version "wlp-2026-p2" \
   --label "challenger, not promoted: VT-14 is not met (bubble Brier not measured); weekly rank score better on the 2017–2025 replay, test not blind; published beside the baseline under John's 28 Nov ruling" \
   --penalty proposals/weekly_penalty_2026.p2.json \
   --rank-noise proposals/rank_noise_2026.weekly_penalty.p2.json \
@@ -47,8 +49,8 @@ season itself or later, or if the three are not from one fit. **A live issue who
 `adopted_utc` leaves the model out** (`applies: false`, with the reason): parameters written after a
 cutoff cannot be that issue's forecast. So for Issue 2 (cutoff Tue 1 Dec 18:00 ET) the command must run
 before that cutoff. A replay issue builds the block and marks it `adopted_after_cutoff: true`. Leave `--calibration` out to publish the model's P(top 25) raw.
-The label is the referee's of 29 Nov, word for word (John, 28 Nov: the edition carries the referee's
-label). It replaces the 28 Nov label "passes under John's post-result ruling", which the referee now says
+The name, the version and the label are John's rulings of 30 Nov: the referee's 29 Nov label stands,
+word for word. It replaces the 28 Nov label "passes under John's post-result ruling", which the referee now says
 overstates: nothing passed VT-14. The name must not start with "baseline".
 
 **Turning it off:** the files are write-once, so do not delete them by hand on a published tree; before
@@ -69,8 +71,15 @@ What the rehearsal should show, with the two files committed on the rehearsal br
    does this).
 5. `cfp score` on a replayed reveal prints a `challenger` line under the two baselines.
 
-Track B rehearsed in replay mode on its store copy for 2026 releases 2 to 4 at both cutoffs: the rest of
-each edition was identical on and off (`reports/replay/weekly_model_tests_28nov.txt` on `track-b-replay`).
+**Track B's rehearsal of the fitted configuration (30 Nov, this branch's source, replay mode, its store
+copy, the repository's own 2026 settings, rank noise and maps, the model adopted into a scratch folder
+with the name, version and label above):** at 2026 release 4, reveal −60 (cutoff 2026-11-24T23:30Z), the
+AP votes and open points are both present; the block applies with 9 places per loss, tau 1.803, P(top 25)
+mapped and no caution line; the rest of the edition is byte-identical to the edition without the model;
+the challenger's top 25 differs from Baseline 2's in 18 places. At the five earlier cutoffs the copy has no
+AP votes outside the top 25 as of the cutoff and the block carries the caution line. Full output:
+`~/Desktop/CFBTracks/handoff/weekly_model_rehearsal_fitted_30nov.md`. No field section was built at any
+rehearsed cutoff, and it is not an Actions run.
 
 ## What the edition looks like
 
@@ -188,8 +197,10 @@ local, unsigned timestamps; "run once" cannot be verified from the records):
 - The AP votes outside the top 25 were loaded for 2014–2025 on 27 Nov, after a 2024 with-and-without
   look (difference without them −0.001939).
 - Fold settings p1 to p2, after p1 scores were seen (values identical). Common draws, from 26 Nov.
-- The read-rule fix after the result (re-dated records, unknown vintage). The confirming rerun was
-  reported as identical line for line, but its output was not saved; it is one more pass over 2017–2025.
+- The read-rule fix after the result (re-dated records, unknown vintage). The confirming rerun of 28 Nov
+  was not saved. It was run again on 30 Nov on John's order and saved: identical to the 27 Nov record
+  apart from the run time and code hash (`reports/replay/weekly_penalty_nested_confirm_30nov.txt` on
+  `track-b-replay`). Two more passes over 2017–2025.
 - The 2026-settings variant ran on 28 Nov; the no-others variant ran from a tree with uncommitted files.
 - The 2026 values were computed after the result, by the rule fixed before it.
 - The scope "weekly only", the treatment of clause 2, the challenger rule and the label: all ruled or
@@ -208,8 +219,9 @@ local, unsigned timestamps; "run once" cannot be verified from the records):
   fitted with them. The candidate also draws with its own seed; the replay used common draws.
 - **The temperatures assume the AP votes outside the top 25 are present.** Without them the fit gives
   2.374 and 1.895, so a block built without the votes is too tight. In Track B's rehearsal the votes
-  were missing at 5 of 6 cutoffs and open points at all 6: the fitted configuration has not been
-  rehearsed. The Actions rehearsal must show `ap_votes_outside_25_present: true` and open points present.
+  were missing at 5 of 6 cutoffs and open points at all 6. On 30 Nov the fitted configuration was
+  rehearsed once with both present (release 4, reveal −60; see "Rehearsing on Actions"). The Actions
+  rehearsal must show `ap_votes_outside_25_present: true` and open points present.
 - **The maps are fitted on all of 2014–2025** and checked leave-one-season-out, not forward-chained; the
   held-out rank score is of the raw column. Only P(top 25) is mapped; rank ≤ 4 and rank ≤ 12 failed
   their check and are left raw.
