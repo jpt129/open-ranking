@@ -1174,3 +1174,11 @@ Choices made by Claude, for John to accept or change:
 - **The season test for the notes is "season after 2025 and the rules have a six-conference place".** 2027 therefore reads as 2026 does today. Its text will need its own review before any 2027 edition.
 
 Rehearsals rerun from a fresh scratch store on `109b2e5`: every step exit 0. Both Committee Gaps are now final with no stand-in; `cfp score` scores the field in both seasons. The field figures against the announced brackets are unchanged to the last digit, and the Open Ranking ledgers are identical to the 29 Nov build.
+
+## 2026-11-30 (later), Track D: John's rulings on the bracket amendments (BR-2025, BR-2026, BR-CONTRACT, BR-FIX, VT-06)
+
+- `64a5588` accepted. Both choices of that entry stand: a team named champion of a no-champion league is left out of the pool, and the notes test as written.
+- **To revisit for 2027 (FF-04):** the field notes are chosen by "season after 2025 and the rules have a six-conference place", so a 2027 edition would carry the 2026 text. The notes rule must be reviewed before any 2027 edition is issued.
+- **Bracket rulings, B-01 to B-14: all eleven choices confirmed.** The 2025 fixture runs under the 2025 rules. The eligibility list is handed over as a file; rules data is not, and the amendments state each season's rules in words. Phase 2 covers total orders only. B-08 is confirmed for 2025 and 2026. Notre Dame's guarantee keeps the field at twelve. The scheduling waiver belongs to the 2027 rules.
+- Handoff: `BRACKET_AMENDMENTS.md` now holds ruled text only. `fixture_2025/eligibility_2025.csv` holds the store's two sourced "not eligible" rows for 2025; `fixture_2025/reference_withheld/reference_bracket.json` is the bracket of the rehearsal's 2025 Open Ranking edition under the 2025 rules, equal in field and seeds to the Committee Gap's Open Ranking field.
+- The settlement capture does not run before 6 Dec; John decides after.

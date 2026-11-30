@@ -267,3 +267,5 @@ Not confirmed: that the hourly cloud capture fires on schedule (only hand-trigge
 - Track D, handoff folder: `fixture_2025/` (games file, parameters extract, 2025 draw, schema; the reference ledger only in `reference_withheld/`); `BRACKET_AMENDMENTS.md` (answers to B-01..B-14 as spec text, eleven choices for John).
 - Track D, Selection Day 2026 rehearsed on a wholly made-up store (`scratch/selection_day_2026_rehearsal.py`): ten bad bracket entries refused with nothing written; the approved rows give the report, the same bytes on a second run.
 - Track D, next: coverage at Issue 2's cutoff (Wednesday, counts only); rebase on main (now `6bd21d0`) before the merge review; 6 Dec as in `docs/tracks/TRACK_D_SELECTION_DAY.md`.
+- 30 Nov (later), Track D: John confirmed all eleven bracket choices. `BRACKET_AMENDMENTS.md` is ruled text; the fixture has the 2025 eligibility list and, withheld, the reference bracket. Logged: the field-notes rule needs revisiting for 2027.
+- Track D, next (Wednesday): rebase on main for the issue track's review; coverage at Issue 2's cutoff, counts only. Settlement capture: not before 6 Dec, on John's word.
