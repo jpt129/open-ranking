@@ -9,3 +9,7 @@
   `856e026d386494d491f7f2aa31dfadedbb997143171e17f14c7badf5772229bc`, issued by https://freetsa.org/tsr on
   28 Nov 2026 03:05:48 UTC. The same hash is carried by the signed tag `prereg/2026-market-clarifications`.
   The preregistration itself is unchanged.
+- `issues/scw-2026-r05-sun0200-e1.tsr`: RFC 3161 timestamp token over the SHA-256 of Issue 1's edition file,
+  `caef506bab387e596b26a6bde8caaa84782f04decf48c09a575a33e16adf90e8`, issued by https://freetsa.org/tsr on
+  29 Nov 2026 07:00:06 UTC. The same hash is carried by the signed tag `issue/scw-2026-r05-sun0200-e1`. Copied
+  by hand from the data repository; check with `openssl ts -reply -in <file> -text`.
