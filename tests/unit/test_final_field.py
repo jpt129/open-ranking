@@ -220,3 +220,14 @@ def test_a_stand_in_comes_from_the_title_pairing_when_one_is_on_file() -> None:
     decided = field_today(setup(champions={"sec": sec[3]}), rules, pairs={"sec": (sec[2], sec[1])})
     assert "sec" not in decided.stand_ins
     assert field_today(setup(), rules, pairs={"sec": ("X1", "X2")}).stand_ins["sec"] == sec[0]
+
+
+def test_no_stand_in_for_a_league_that_names_no_champion() -> None:
+    members = league() | {"R35": "pac-12", "R36": "pac-12"}
+    today = field_today(setup(season=2025, conference_of=members), load_rules(2025))
+    assert "pac-12" not in today.stand_ins
+    assert "sun-belt" in today.stand_ins  # every other undecided title still gets its stand-in
+    # in 2026 the Pac-12 is one of the six conferences and nothing about it changes
+    assert field_today(setup(conference_of=members), load_rules(2026)).stand_ins == (
+        field_today(setup(), load_rules(2026)).stand_ins
+    )

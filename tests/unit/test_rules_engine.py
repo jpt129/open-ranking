@@ -354,3 +354,35 @@ def test_season_files_are_strict() -> None:
     assert _parse(good).field_size == 4
     with pytest.raises(RulesError, match="unknown key"):
         _parse(good | {"guarentee": {}})
+
+
+def test_the_two_team_pac_12_names_no_champion_in_2024_and_2025() -> None:
+    """John, 30 Nov 2026: the league names no champion in those seasons and is not in the champion pool."""
+    import hashlib
+
+    assert load_rules(2024).no_champion == ("pac-12",)
+    assert load_rules(2025).no_champion == ("pac-12",)
+    assert [load_rules(season).no_champion for season in (2014, 2026, 2027)] == [(), (), ()]
+    # the 2026 and 2027 rules files are the bytes they were
+    folder = Path(__file__).resolve().parents[2] / "src" / "cfp" / "rules" / "seasons"
+    assert hashlib.sha256((folder / "2026.yaml").read_bytes()).hexdigest() == (
+        "b80174e1834ea6f22ee785aea3197bfd94f086af8e8b46e58d12e3d1f4f07c6b"
+    )
+    assert hashlib.sha256((folder / "2027.yaml").read_bytes()).hexdigest() == (
+        "e59ae5cae80d28800838a8dcdf102ffffc0dfe92608b05278a660084ff9feb64"
+    )
+    # a team handed in as Pac-12 champion is not in the pool: it takes no champion's place
+    order, champions, _ = real(2025)
+    plain = select_field(load_rules(2025), order, champions)
+    assert select_field(load_rules(2025), order, champions | {"pac-12": "cfbd-265"})[:12] == plain[:12]
+    for season in (2024, 2025):
+        five = dict(zip(POWER, ["R01", "R02", "R03", "R04"], strict=True)) | {"sun-belt": "R20"}
+        field = by_team(pick(load_rules(season), order_of(), five | {"pac-12": "R15"}))
+        assert field["R20"].route == "auto:sun-belt"
+        assert field["R15"].route is None  # ranked above R20, and still no champion's place
+        assert not field["R15"].qualifier
+        short = {c: t for c, t in five.items() if c != "sun-belt"} | {"pac-12": "R15"}
+        with pytest.raises(RulesError, match="5 champions qualify; only 4"):
+            pick(load_rules(season), order_of(), short)
+    # 2026: the Pac-12 plays a title game and its champion is taken as before
+    assert "pac-12" in load_rules(2026).group

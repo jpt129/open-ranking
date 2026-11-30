@@ -33,7 +33,7 @@ from cfp.forecast.pairings import (
 from cfp.forecast.rank_noise import published_probability
 from cfp.forecast.sim_inputs import fit_history, slate
 from cfp.forecast.simulator import Game, simulate
-from cfp.rules.engine import RulesError, load_rules
+from cfp.rules.engine import RulesError, SeasonRules, load_rules
 from cfp.scoring.integrity import check_path
 
 Estimate = Callable[[str, str, bool], float | None]
@@ -41,6 +41,29 @@ Estimate = Callable[[str, str, bool], float | None]
 
 def _seed(label: str) -> int:
     return int(sha256_hex(label.encode())[:12], 16)
+
+
+def season_notes(season: int, rules: SeasonRules) -> list[str]:
+    """The notes that depend on the season: what the baseline was compared on, and the six-conference place.
+
+    The comparison named here was run on 2017-2025, so it is stated only for seasons after those; the
+    six-conference place is described only where the season's rules have one. An edition of an earlier
+    season (a replay) says only what the baseline does.
+    """
+    if season <= 2025 or not rules.group:
+        return [f"Baseline only: every loss, including a title-game loss, costs {LOSS_STEP} places."]
+    return [
+        f"Baseline only: every loss, including a title-game loss, costs {LOSS_STEP} places. "
+        "The fitted title-week drop the plan specified (shrunk toward the weekly value) scored worse than "
+        "the baseline on 2017-2025 and was not promoted. An unshrunk version scored better, but it was "
+        "looked at only afterwards and rests on three team-seasons, so it is not published.",
+        "On 2017-2025 the baseline's small field probabilities were too small: forecasts near 0.09 came "
+        "in near 0.19 (5 of 27).",
+        "The order among teams outside the committee's 25 is never observed, so the noise applied to the "
+        "six-conference place is not validated.",
+        "The six-conference place carries the widest uncertainty: its teams are mostly outside the "
+        "committee's 25, where the starting order rests on AP votes and open points.",
+    ]
 
 
 def build_field(
@@ -311,16 +334,7 @@ def build_field(
         )
     notes = [
         disclosure,
-        f"Baseline only: every loss, including a title-game loss, costs {LOSS_STEP} places. "
-        "The fitted title-week drop the plan specified (shrunk toward the weekly value) scored worse than "
-        "the baseline on 2017-2025 and was not promoted. An unshrunk version scored better, but it was "
-        "looked at only afterwards and rests on three team-seasons, so it is not published.",
-        "On 2017-2025 the baseline's small field probabilities were too small: forecasts near 0.09 came "
-        "in near 0.19 (5 of 27).",
-        "The order among teams outside the committee's 25 is never observed, so the noise applied to the "
-        "six-conference place is not validated.",
-        "The six-conference place carries the widest uncertainty: its teams are mostly outside the "
-        "committee's 25, where the starting order rests on AP votes and open points.",
+        *season_notes(season, rules),
         "Open points are computed at the cutoff for the starting order and are not recomputed on each path.",
         "A count of no paths or every path is published half a path short of 0 or 1.",
         "The bracket checked on every path: each team once, each seed once, the era's byes and home games.",

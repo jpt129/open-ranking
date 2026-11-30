@@ -336,3 +336,15 @@ def test_eras_without_named_conferences_need_every_champion() -> None:
     with pytest.raises(ScoreRefused, match=leagues[-1]):
         actual_field(2024, TEAMS[:25], short, eligible={}, conference_of=MEMBERS)
     assert len(actual_field(2024, TEAMS[:25], CHAMPIONS, eligible={}, conference_of=MEMBERS)) == 12
+
+
+def test_the_2025_field_is_scored_with_no_pac_12_champion_on_file() -> None:
+    members = MEMBERS | {"P01": "pac-12", "P02": "pac-12"}
+    assert "pac-12" not in CHAMPIONS
+    got = actual_field(2025, TEAMS[:25], CHAMPIONS, eligible={}, conference_of=members)
+    assert len(got) == 12
+    lacking = {c: t for c, t in CHAMPIONS.items() if c != "sec"}
+    with pytest.raises(
+        ScoreRefused, match="no champion is on file for sec"
+    ):  # any other league still refuses
+        actual_field(2025, TEAMS[:25], lacking, eligible={}, conference_of=members)

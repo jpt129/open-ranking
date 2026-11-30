@@ -480,3 +480,57 @@ def test_coverage_follows_the_appendix_and_splits_rows_by_venue(
     assert "no score is computed" in out
     for word in ("log loss", "Brier", "paired"):
         assert word not in out
+
+
+def test_both_hashes_are_checked_when_the_report_runs(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    made_store(tmp_path)
+    root = Path(__file__).resolve().parents[2]
+    assert contest(tmp_path, "good", SELECTION + timedelta(days=1)) == 0
+    report = json.loads((tmp_path / "good" / "contest_report.json").read_text())
+    note = report["clarifications"]
+    assert note["in_force"] is True
+    assert note["sha256"] == "856e026d386494d491f7f2aa31dfadedbb997143171e17f14c7badf5772229bc"
+    assert note["token_time_utc"] == "2026-11-28T03:05:48+00:00"
+    assert report["preregistration"]["in_force"] is True
+    assert "clarifications note: hashed and timestamped before the first issue's cutoff" in (
+        capsys.readouterr().out
+    )
+
+    edited = tmp_path / "note.md"
+    hashed = (root / "docs" / "PREREGISTRATION_2026_CLARIFICATIONS.md").read_bytes()
+    edited.write_bytes(hashed + b"\n**6.** One more reading.\n")
+    code = run(
+        tmp_path,
+        "contest",
+        "--season",
+        "2026",
+        "--out",
+        str(tmp_path / "bad"),
+        "--as-of",
+        (SELECTION + timedelta(days=1)).isoformat(),
+        "--clarifications",
+        str(edited),
+    )
+    assert code == 1
+    assert "market contest not run: the clarifications note" in capsys.readouterr().out
+    report = json.loads((tmp_path / "bad" / "contest_report.json").read_text())
+    assert report["status"] == "market contest not run"
+    assert report["preregistration"]["in_force"] is True
+    assert report["clarifications"]["in_force"] is False
+    assert "events" not in report
+
+    # a missing token is the same: the note cannot be shown to precede Issue 1
+    code = run(
+        tmp_path,
+        "contest",
+        "--season",
+        "2026",
+        "--out",
+        str(tmp_path / "bare"),
+        "--clarifications-token",
+        str(tmp_path / "no-such-file.tsr"),
+    )
+    assert code == 1
+    assert "no timestamp token is on file" in capsys.readouterr().out

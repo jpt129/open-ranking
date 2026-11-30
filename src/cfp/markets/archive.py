@@ -176,11 +176,30 @@ def contest_report(
     token: bytes | None,
     events: Sequence[EventRef],
     now: datetime,
+    clarifications_text: bytes,
+    clarifications_token: bytes | None,
 ) -> dict[str, Any]:
-    """The contest report from the store. Raises `BracketMissing` or `NotSelectionDay` rather than score."""
+    """The contest report from the store. Raises `BracketMissing` or `NotSelectionDay` rather than score.
+
+    Both hashed texts are checked first, the preregistration and its clarifications note: each must be the
+    file that was hashed, with a token dated before Issue 1's cutoff. If either fails nothing is scored.
+    """
     proof = preregistration.verify(prereg_text, token, min(ISSUES_2026))
-    if not proof["in_force"]:
-        return {"status": preregistration.NOT_RUN, "reason": proof["reason"], "preregistration": proof}
+    note = preregistration.verify(
+        clarifications_text,
+        clarifications_token,
+        min(ISSUES_2026),
+        expected=preregistration.CLARIFICATIONS_SHA256_2026,
+    )
+    note["reason"] = str(note["reason"]).replace("the preregistration file", "the file")
+    if not proof["in_force"] or not note["in_force"]:
+        reason = proof["reason"] if not proof["in_force"] else f"the clarifications note: {note['reason']}"
+        return {
+            "status": preregistration.NOT_RUN,
+            "reason": reason,
+            "preregistration": proof,
+            "clarifications": note,
+        }
     bracket = announced_bracket(data / BRACKETS, season)
     cross, reveal = _cross_check(lake, data, season, now, bracket)
     teams = set(lake.as_of("teams", now, "replay").frame["team_id"].to_list())
@@ -218,7 +237,7 @@ def contest_report(
         listed=listed,
         as_of=now,
         readings=preregistration.rules_readings(captures, appendix),
-    )
+    ) | {"clarifications": note}
 
 
 def coverage_table(

@@ -55,6 +55,7 @@ class SeasonRules:
     fcs_wins_given_weight: int | None = None
     unpublished: tuple[str, ...] = ()  # rules the CFP has not published; a season freeze waits on these
     sources: tuple[str, ...] = ()
+    no_champion: tuple[str, ...] = ()  # conferences that name no champion and are not in the champion pool
 
 
 @dataclass(frozen=True)
@@ -86,6 +87,7 @@ _KEYS: Final = frozenset(
         "fcs_wins_given_weight",
         "source",
         "source_also",
+        "no_champion",
         "unpublished",
     }
 )
@@ -130,6 +132,7 @@ def _parse(doc: Mapping[str, Any]) -> SeasonRules:
         doc.get("fcs_wins_given_weight"),
         tuple(doc.get("unpublished") or ()),
         (doc["source"], *([doc["source_also"]] if doc.get("source_also") else [])),
+        tuple(doc.get("no_champion") or ()),
     )
 
 
@@ -242,7 +245,10 @@ def select_field(
         for team in best(candidates, 1, "the group place"):
             routes[team] = "auto:group"
     if rules.champion_count:
-        candidates = sorted(team for team in holders if allowed(team))
+        # a league that names no champion is not in the pool, whatever is handed in for it
+        candidates = sorted(
+            team for team in holders if allowed(team) and holders[team] not in rules.no_champion
+        )
         if len(candidates) < rules.champion_count:
             raise RulesError(
                 f"{rules.champion_count} champions qualify; only {len(candidates)} eligible ones are given"

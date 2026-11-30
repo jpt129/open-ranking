@@ -401,6 +401,14 @@ def summary(report: Mapping[str, Any]) -> str:
         f"preregistration: {report['preregistration']['reason']} "
         f"(token time {report['preregistration']['token_time_utc']})",
         f"  {report['preregistration']['token_check']}",
+        *(
+            [
+                f"clarifications note: {report['clarifications']['reason']} "
+                f"(token time {report['clarifications']['token_time_utc']})"
+            ]
+            if report.get("clarifications")
+            else []
+        ),
         f"issues scored {issues['scored']}; excluded {issues['excluded']}",
     ]
     for i in issues["scored_editions"]:

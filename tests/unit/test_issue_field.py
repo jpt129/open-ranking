@@ -8,6 +8,7 @@ from typing import Any
 
 import numpy as np
 
+from cfp.forecast.baselines import LOSS_STEP
 from cfp.forecast.noise_params import fit_noise, load_noise, write_noise
 from cfp.store.lake import Lake
 
@@ -209,3 +210,36 @@ def test_the_issue_states_its_pairings_and_results_times(tmp_path: Path) -> None
     assert line.startswith("Title pairings as known at ")
     assert "; results through " in line
     assert "the cutoff" not in line  # the store's latest ingest time is given
+
+
+def test_the_field_notes_are_chosen_by_season() -> None:
+    import hashlib
+
+    from cfp.release.field import season_notes
+    from cfp.rules.engine import load_rules
+
+    now = season_notes(2026, load_rules(2026))
+    # the 2026 text, byte for byte as issued
+    assert hashlib.sha256("\n".join(now).encode()).hexdigest() == (
+        "f0c2d67a959ee2d26bd4c358225d34c7cc95eb0658e4929196dd351066600d43"
+    )
+    assert len(now) == 4
+    for season in (2024, 2025):
+        past = season_notes(season, load_rules(season))
+        text = " ".join(past)
+        assert past == [f"Baseline only: every loss, including a title-game loss, costs {LOSS_STEP} places."]
+        # a replay names no season after its own, and no place its rules do not have
+        assert "2017-2025" not in text
+        assert "six-conference" not in text
+    assert season_notes(2027, load_rules(2027)) == now
+
+
+def test_the_2026_edition_s_notes_are_the_bytes_they_were(tmp_path: Path) -> None:
+    import hashlib
+
+    built = issue(field_world(tmp_path), noise=noise(tmp_path), pairing_files=title_files(tmp_path))
+    assert built.doc["season"] == 2026
+    notes = "\n".join(built.doc["final_field"]["notes"])
+    assert hashlib.sha256(notes.encode()).hexdigest() == (
+        "e49204855605ea8b64fe851a9974dc76411fd4fa0ceec20b94673bc44aa19bf7"
+    )

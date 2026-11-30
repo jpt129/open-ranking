@@ -56,6 +56,10 @@ def build_parser() -> argparse.ArgumentParser:
     contest.add_argument("--out", required=True, help="folder for the report, outside the store")
     contest.add_argument("--prereg", default="docs/PREREGISTRATION_2026.md")
     contest.add_argument("--token", default="docs/proofs/PREREGISTRATION_2026.tsr")
+    contest.add_argument("--clarifications", default="docs/PREREGISTRATION_2026_CLARIFICATIONS.md")
+    contest.add_argument(
+        "--clarifications-token", default="docs/proofs/PREREGISTRATION_2026_CLARIFICATIONS.tsr"
+    )
     contest.add_argument(
         "--as-of",
         help="use only releases, quotes, listings and editions the store held by this UTC time (default: "
@@ -1774,7 +1778,7 @@ def _markets_contest(args: argparse.Namespace) -> int:
     if any(part in ("lake", "frozen") for part in out.parts):
         print("refused: --out must be outside the store and the frozen parameters", file=sys.stderr)
         return 1
-    token = Path(args.token)
+    token, note_token = Path(args.token), Path(args.clarifications_token)
     try:
         now = require_utc(datetime.fromisoformat(args.as_of), "--as-of") if args.as_of else utc_now()
         report = archive.contest_report(
@@ -1785,6 +1789,8 @@ def _markets_contest(args: argparse.Namespace) -> int:
             token=token.read_bytes() if token.is_file() else None,
             events=load_events(data / "market_events.csv"),
             now=now,
+            clarifications_text=Path(args.clarifications).read_bytes(),
+            clarifications_token=note_token.read_bytes() if note_token.is_file() else None,
         )
     except (BracketError, NotSelectionDay, SourceError, ValueError) as error:
         print(f"refused: {error}", file=sys.stderr)

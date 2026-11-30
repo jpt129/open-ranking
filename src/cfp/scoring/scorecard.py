@@ -232,6 +232,7 @@ def actual_field(
     wanted = list(rules.named)
     if not wanted and rules.champion_count:  # eras that take the best champions: every title must be on file
         wanted = sorted({c for c in conference_of.values() if c and c != INDEPENDENT})
+    wanted = [c for c in wanted if c not in rules.no_champion]
     missing = [c for c in wanted if c not in champions]
     if missing:
         raise ScoreRefused(f"no champion is on file for {', '.join(missing)}")

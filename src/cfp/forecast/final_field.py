@@ -269,6 +269,7 @@ def field_today(
     stand_ins: dict[str, str] = {}
     leagues = sorted({c for c in setup.conference_of.values() if c and c != INDEPENDENT})
     wanted = list(rules.named) or (leagues if rules.champion_count else [])
+    wanted = [conference for conference in wanted if conference not in rules.no_champion]
     for conference in wanted:
         if conference in champions:
             continue

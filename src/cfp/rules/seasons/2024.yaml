@@ -4,6 +4,9 @@ seasons: {first: 2024, last: 2024}
 field_size: 12
 auto:
   - {kind: highest_ranked_champions, count: 5}
+# The Pac-12 had two members and played no title game: it names no champion and is not in the
+# champion pool (John's ruling, 30 Nov 2026).
+no_champion: [pac-12]
 seeding: champions_first
 byes: [1, 2, 3, 4]
 hosts: {1: [5, 6, 7, 8]}
