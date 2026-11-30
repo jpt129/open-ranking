@@ -9,7 +9,12 @@ from pathlib import Path
 import pytest
 
 from cfp import cli
-from cfp.markets.archive import capture_settlements, listing_captures, settlement_results
+from cfp.markets.archive import (
+    capture_settlements,
+    coverage_report,
+    listing_captures,
+    settlement_results,
+)
 from cfp.markets.snapshot import load_events, snapshot
 from cfp.store.lake import Lake
 
@@ -95,7 +100,9 @@ def test_coverage_prints_counts_and_no_score(tmp_path: Path, capsys: pytest.Capt
     assert run(tmp_path, "coverage", "--cutoff", cutoff) == 0
     out = capsys.readouterr().out
     assert "kalshi make_playoff" in out
-    assert "polymarket make_playoff" in out
+    # this fixture's Polymarket listing has no slugs, so none of its contracts is in the appendix
+    assert "polymarket make_playoff" not in out
+    assert "listed by a venue but not in the appendix, left out: 3 (polymarket:" in out
     assert "contracts" in out
     assert "qualifies" in out
     assert "no score is computed" in out
@@ -433,3 +440,43 @@ def test_the_settlement_capture_waits_for_john(tmp_path: Path, capsys: pytest.Ca
     world(tmp_path, Clock(NOW))
     assert run(tmp_path, "settlement") == 1
     assert "runs only on John's word" in capsys.readouterr().err
+
+
+def test_coverage_follows_the_appendix_and_splits_rows_by_venue(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    made_store(tmp_path)  # books 12 minutes before Issue 2; Polymarket carries the appendix's text
+    cutoff = datetime(2026, 12, 1, 23, 0, tzinfo=UTC)
+    root = Path(__file__).resolve().parents[2]
+    lake = Lake(tmp_path / "lake")
+    events = load_events(tmp_path / "data" / "market_events.csv")
+    text = (root / "docs" / "PREREGISTRATION_2026.md").read_text()
+    got = coverage_report(lake, cutoff, events, text, season=2026)
+    assert got["cutoff_utc"] == cutoff.isoformat()
+    assert got["coverage"]["polymarket make_playoff"] == {"contracts": 3, "qualifies": 3}
+    kalshi = got["coverage"]["kalshi make_playoff"]
+    assert kalshi["contracts"] == sum(v for k, v in kalshi.items() if k != "contracts")
+    # rows: a team and event with an appendix contract at either venue, by which venues qualify
+    assert got["rows_by_qualifying_venue"]["make_playoff"]["rows"] == sum(
+        v for k, v in got["rows_by_qualifying_venue"]["make_playoff"].items() if k != "rows"
+    )
+    assert got["rows_by_qualifying_venue"]["make_playoff"]["both"] >= 1
+    # the Kalshi fixture carries no rules text: its books would be "rules text missing" at this cutoff
+    assert got["rules_text_in_the_book_s_capture"]["polymarket"] == {"same": 3}
+    assert set(got["rules_text_in_the_book_s_capture"]["kalshi"]) == {"missing"}
+    assert got["rules_text_seen_to_differ"] == []
+    last = got["last_books"]["polymarket"]
+    assert last["minutes_before_cutoff"] == [12.0, 12.0]
+    assert last["listing_utc"] is not None
+    assert got["contracts_not_in_the_appendix"] == []
+    for word in ("log_loss", "brier", "ours", "paired", "benchmark", "midpoint"):
+        assert word not in json.dumps(got).lower()
+
+    assert run(tmp_path, "coverage", "--cutoff", cutoff.isoformat()) == 0
+    out = capsys.readouterr().out
+    assert "rows by qualifying venue" in out
+    assert "polymarket only" in out or "both" in out
+    assert "listed by a venue but not in the appendix" in out
+    assert "no score is computed" in out
+    for word in ("log loss", "Brier", "paired"):
+        assert word not in out

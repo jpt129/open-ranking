@@ -22,6 +22,8 @@ from cfp.common.hashing import sha256_hex
 from cfp.common.timestamp import UNCHECKED, TokenError, token_info
 
 SHA256_2026: Final = "6ff0dafbcde6dd571124b30f195a6858e5a00c2d567851330bcefe83971ae412"
+# docs/PREREGISTRATION_2026_CLARIFICATIONS.md: five readings of the text, hashed before Issue 1
+CLARIFICATIONS_SHA256_2026: Final = "856e026d386494d491f7f2aa31dfadedbb997143171e17f14c7badf5772229bc"
 NOT_RUN: Final = "market contest not run"
 GONE_AFTER: Final = timedelta(minutes=30)
 SAME_CAPTURE: Final = timedelta(minutes=30)

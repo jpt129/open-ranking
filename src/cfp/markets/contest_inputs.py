@@ -15,6 +15,7 @@ from typing import Any, Final
 
 import polars as pl
 
+from cfp.forecast.rank_noise import published_probability
 from cfp.markets.contest import Matched, VenueQuote, qualify
 
 # catalogue question -> the contest's event name (the same word, kept explicit so nothing else slips in)
@@ -113,7 +114,7 @@ def our_probabilities(edition: Mapping[str, Any]) -> dict[tuple[str, str], float
     found: dict[tuple[str, str], float] = {}
     for team in section["forecast"]["teams"]:
         found[(team["team_id"], "make_playoff")] = float(team["p_field"])
-        found[(team["team_id"], "top4_seed")] = min(max(int(team["bye_paths"]), 0.5), paths - 0.5) / paths
+        found[(team["team_id"], "top4_seed")] = published_probability(int(team["bye_paths"]), paths)
     return found
 
 

@@ -65,6 +65,7 @@ def build_parser() -> argparse.ArgumentParser:
         "coverage", help="contracts that qualify and that fail each filter at a cutoff (counts only)"
     )
     cover.add_argument("--cutoff", required=True, help="ISO time with a UTC offset")
+    cover.add_argument("--prereg", default="docs/PREREGISTRATION_2026.md", help="the hashed preregistration")
     settle = market_kinds.add_parser(
         "settlement", help="archive Kalshi's settled contest contracts (read-only; run on John's word)"
     )
@@ -1734,9 +1735,40 @@ def _markets_contest(args: argparse.Namespace) -> int:
         except ValueError as error:
             print(f"refused: {error}", file=sys.stderr)
             return 1
+        events = load_events(data / "market_events.csv")
+        found = archive.coverage_report(lake, cutoff, events, Path(args.prereg).read_text())
         print(f"coverage at {cutoff.isoformat()}: counts only; no score is computed")
-        for (venue, event), row in archive.coverage_table(lake, cutoff).items():
-            print(f"  {venue} {event}: " + "; ".join(f"{name} {count}" for name, count in row.items()))
+        print(
+            f"  appendix contracts {found['appendix_contracts']}; listings archived by the cutoff "
+            f"{found['listings_archived_by_the_cutoff']}"
+        )
+        for name, row in found["coverage"].items():
+            print(f"  {name}: " + "; ".join(f"{k} {v}" for k, v in row.items()))
+        print("rows by qualifying venue (a team and event with an appendix contract at either venue)")
+        for name, row in found["rows_by_qualifying_venue"].items():
+            print(f"  {name}: " + "; ".join(f"{k} {v}" for k, v in row.items()))
+        print("the capture behind each venue's last books")
+        for venue, held in found["last_books"].items():
+            low, high = held["minutes_before_cutoff"]
+            print(
+                f"  {venue}: {held['contracts_with_a_book']} contracts; listing at {held['listing_utc']}; "
+                f"books {low} to {high} minutes before the cutoff"
+            )
+        print("rules text in each book's own capture")
+        for venue, states in found["rules_text_in_the_book_s_capture"].items():
+            print(f"  {venue}: " + "; ".join(f"{k} {v}" for k, v in states.items()))
+        for odd in found["rules_text_not_matching"]:
+            print(f"    {odd['venue']} {odd['ticker']}: {odd['state']}")
+        for c in found["rules_text_seen_to_differ"]:
+            print(
+                f"  differs: {c['venue']} {c['contract']}: last the same {c['last_same_utc']}; first seen "
+                f"to differ {c['first_seen_utc']}"
+            )
+        extra = found["contracts_not_in_the_appendix"]
+        print(
+            f"listed by a venue but not in the appendix, left out: {len(extra)}"
+            + (f" ({', '.join(extra)})" if extra else "")
+        )
         return 0
     out = Path(args.out).resolve()
     if any(part in ("lake", "frozen") for part in out.parts):

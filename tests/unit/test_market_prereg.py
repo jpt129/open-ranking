@@ -15,6 +15,7 @@ import pytest
 
 from cfp.common.timestamp import TokenError, token_info
 from cfp.markets.prereg import (
+    CLARIFICATIONS_SHA256_2026,
     SHA256_2026,
     Capture,
     appendix,
@@ -72,6 +73,23 @@ def test_the_real_file_and_token_are_in_force_before_issue_1() -> None:
     assert got["token_time_utc"] == "2026-11-27T22:00:34+00:00"
     assert "openssl ts -verify" in got["token_check"]
     assert "not checked" in got["token_check"]
+
+
+def test_the_clarifications_note_is_the_hashed_one_and_precedes_issue_1() -> None:
+    note = ROOT / "docs" / "PREREGISTRATION_2026_CLARIFICATIONS.md"
+    token = ROOT / "docs" / "proofs" / "PREREGISTRATION_2026_CLARIFICATIONS.tsr"
+    assert CLARIFICATIONS_SHA256_2026 == "856e026d386494d491f7f2aa31dfadedbb997143171e17f14c7badf5772229bc"
+    got = verify(note.read_bytes(), token.read_bytes(), ISSUE_1, expected=CLARIFICATIONS_SHA256_2026)
+    assert got["in_force"] is True
+    assert got["sha256"] == CLARIFICATIONS_SHA256_2026
+    assert got["token_time_utc"] == "2026-11-28T03:05:48+00:00"
+    assert datetime.fromisoformat(got["token_time_utc"]) < ISSUE_1
+    # the note leaves the preregistration as it was, and says which file it reads
+    assert SHA256_2026 in note.read_text()
+    assert (
+        verify(note.read_bytes() + b"\n", token.read_bytes(), ISSUE_1, CLARIFICATIONS_SHA256_2026)["in_force"]
+        is False
+    )
 
 
 def test_a_made_token_is_read() -> None:

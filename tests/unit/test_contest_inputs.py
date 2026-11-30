@@ -168,3 +168,39 @@ def test_rows_need_an_eligible_edition_a_known_cutoff_and_every_outcome() -> Non
         ISSUES_2026[datetime(2026, 12, 6, 7, 0, tzinfo=UTC)]
         == ISSUES_2026[datetime(2026, 12, 6, 16, 0, tzinfo=UTC)]
     )
+
+
+def test_the_top_four_probability_is_the_edition_s_own_publishing_rule(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Clarification 5: bye paths over paths, none and all half a path short; no second copy of the rule."""
+    import inspect
+
+    from cfp.markets import contest_inputs
+
+    doc = edition()
+    doc["final_field"]["paths"] = 10000
+    doc["final_field"]["forecast"]["teams"] = [
+        {"team_id": "none", "p_field": 0.5, "bye_paths": 0},
+        {"team_id": "some", "p_field": 0.5, "bye_paths": 2500},
+        {"team_id": "all", "p_field": 0.5, "bye_paths": 10000},
+    ]
+    ours = our_probabilities(doc)
+    assert ours[("none", "top4_seed")] == 0.5 / 10000
+    assert ours[("some", "top4_seed")] == 0.25
+    assert ours[("all", "top4_seed")] == 1 - 0.5 / 10000
+
+    asked: list[tuple[int, int]] = []
+
+    def spy(count: int, n: int) -> float:
+        asked.append((count, n))
+        return 0.123
+
+    monkeypatch.setattr(contest_inputs, "published_probability", spy)
+    again = our_probabilities(doc)
+    assert asked == [(0, 10000), (2500, 10000), (10000, 10000)]
+    assert {again[(team, "top4_seed")] for team in ("none", "some", "all")} == {0.123}
+    assert contest_inputs.published_probability is spy
+    source = inspect.getsource(contest_inputs.our_probabilities)
+    assert "0.5" not in source  # the rule is written once, in cfp.forecast.rank_noise
+    assert "min(" not in source

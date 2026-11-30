@@ -230,3 +230,113 @@ def coverage_table(
     catalogue = lake.as_of("market_catalogue", cutoff, "live", season=season).frame
     quotes = lake.as_of("market_quotes", cutoff, "live", season=season).frame
     return coverage(venue_quotes(quotes, catalogue), cutoff)
+
+
+def coverage_report(
+    lake: Lake, cutoff: datetime, events: Sequence[EventRef], prereg_text: str, season: int | None = None
+) -> dict[str, Any]:
+    """What the archive holds for an issue with this cutoff: counts and times only.
+
+    The appendix's contracts, how many qualify and how many fail each filter; rows by which venues
+    qualify; the capture that supplied the last books; whether each book's own capture carries the
+    appendix's rules text. No probability of ours is read, no midpoint is returned and nothing is scored.
+    """
+    from cfp.markets.contest import qualify
+    from cfp.markets.contest_inputs import venue_quotes
+
+    captures = listing_captures(lake, events, until=cutoff)
+    appendix = preregistration.appendix(prereg_text)
+    changes, read = preregistration.rules_changes(captures, appendix)
+    readings = preregistration.rules_readings(captures, appendix)
+    listed = {(venue, ticker) for venue, ticker in read["appendix_tickers"]}
+    catalogue = lake.as_of("market_catalogue", cutoff, "live", season=season).frame
+    quotes = lake.as_of("market_quotes", cutoff, "live", season=season).frame
+    contracts = (
+        catalogue.filter(pl.col("question").is_in(list(EVENTS)) & pl.col("team_id").is_not_null())
+        .sort("first_public_time")
+        .unique(["venue", "ticker"], keep="last")
+    )
+    mine = [r for r in contracts.iter_rows(named=True) if (r["venue"], r["ticker"]) in listed]
+    extra = sorted(
+        f"{r['venue']}:{r['ticker']}"
+        for r in contracts.iter_rows(named=True)
+        if (r["venue"], r["ticker"]) not in listed
+    )
+    kept_contracts = contracts.filter(
+        pl.struct("venue", "ticker").is_in([{"venue": r["venue"], "ticker": r["ticker"]} for r in mine])
+    )
+    found = venue_quotes(quotes, kept_contracts)
+    kept, excluded = qualify(found, cutoff)
+    table: dict[str, dict[str, int]] = {}
+    for venue, _, event in kept:
+        row = table.setdefault(f"{venue} {event}", {"contracts": 0})
+        row["contracts"] += 1
+        row["qualifies"] = row.get("qualifies", 0) + 1
+    for out in excluded:
+        row = table.setdefault(f"{out['venue']} {out['event']}", {"contracts": 0})
+        row["contracts"] += 1
+        row[out["reason"]] = row.get(out["reason"], 0) + 1
+    venues_of: dict[tuple[str, str], set[str]] = {(q.team_id, q.event): set() for q in found}
+    for venue, team, event in kept:
+        venues_of[(team, event)].add(venue)
+    split: dict[str, dict[str, int]] = {}
+    for (_, event), which in sorted(venues_of.items()):
+        name = "both" if len(which) > 1 else f"{next(iter(which))} only" if which else "no qualifying venue"
+        row = split.setdefault(event, {"rows": 0})
+        row["rows"] += 1
+        row[name] = row.get(name, 0) + 1
+    books = (
+        quotes.filter((pl.col("kind") == "book") & (pl.col("ts_utc") <= cutoff))
+        .sort("ts_utc")
+        .unique(["venue", "ticker"], keep="last")
+    )
+    last: dict[str, dict[str, Any]] = {}
+    states: dict[str, dict[str, int]] = {}
+    odd: list[dict[str, Any]] = []
+    for book in books.sort("venue", "ticker").iter_rows(named=True):
+        contract = (book["venue"], book["ticker"])
+        if contract not in listed:
+            continue
+        reading = preregistration.rules_at(readings, contract, book["ts_utc"])
+        state = reading.state if reading else "no listing in the capture"
+        per = states.setdefault(book["venue"], {})
+        per[state] = per.get(state, 0) + 1
+        if state != "same":
+            odd.append({"venue": book["venue"], "ticker": book["ticker"], "state": state})
+        held = last.setdefault(
+            book["venue"], {"contracts_with_a_book": 0, "first": book["ts_utc"], "last": book["ts_utc"]}
+        )
+        held["contracts_with_a_book"] += 1
+        held["first"], held["last"] = min(held["first"], book["ts_utc"]), max(held["last"], book["ts_utc"])
+        if reading is not None:
+            held["listing_utc"] = max(held.get("listing_utc", reading.at), reading.at)
+    for held in last.values():
+        first, final = held.pop("first"), held.pop("last")
+        held["books_utc"] = [first.isoformat(), final.isoformat()]
+        held["minutes_before_cutoff"] = [
+            round((cutoff - final).total_seconds() / 60, 1),
+            round((cutoff - first).total_seconds() / 60, 1),
+        ]
+        at = held.get("listing_utc")
+        held["listing_utc"] = at.isoformat() if at else None
+    return {
+        "cutoff_utc": cutoff.isoformat(),
+        "listings_archived_by_the_cutoff": len(captures),
+        "appendix_contracts": len(appendix),
+        "appendix_contracts_never_listed": read["contracts_never_seen"],
+        "contracts_not_in_the_appendix": extra,
+        "coverage": dict(sorted(table.items())),
+        "rows_by_qualifying_venue": split,
+        "last_books": dict(sorted(last.items())),
+        "rules_text_in_the_book_s_capture": {v: dict(sorted(s.items())) for v, s in sorted(states.items())},
+        "rules_text_not_matching": odd,
+        "rules_text_seen_to_differ": [
+            {
+                "venue": c.venue,
+                "contract": c.key,
+                "last_same_utc": c.last_same.isoformat() if c.last_same else None,
+                "first_seen_utc": c.first_seen.isoformat(),
+            }
+            for c in changes
+        ],
+    }

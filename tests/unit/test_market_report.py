@@ -475,6 +475,13 @@ def test_a_leaked_edition_is_excluded_only_with_a_dated_public_source(tmp_path: 
         assert report["issues"]["scored_editions"][0]["label_leaked_with_no_dated_public_source"] is True
         assert "marked as leaked, with no public source dated before its cutoff" in summary(report)
     assert made(tmp_path)["issues"]["scored_editions"][0]["label_leaked_with_no_dated_public_source"] is False
+    # the mark set to false: scored and not flagged, whatever record sits beside it
+    clean = editions()
+    clean[1] |= {"label_leaked": False, "label_leak_source": source}
+    report = made(tmp_path, editions=clean)
+    assert report["issues"]["scored"] == 2
+    assert report["issues"]["scored_editions"][0]["label_leaked_with_no_dated_public_source"] is False
+    assert "marked as leaked" not in summary(report)
 
 
 def test_teams_with_a_probability_and_no_contract_are_counted(tmp_path: Path) -> None:
