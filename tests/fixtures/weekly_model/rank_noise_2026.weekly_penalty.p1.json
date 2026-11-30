@@ -1,0 +1,60 @@
+{
+ "code_hash": "fixture",
+ "examples": 56,
+ "model": "orders drawn one team at a time with chance proportional to exp(-place / tau)",
+ "penalty_sha256": "d0a88f1ebcb0a34db17d9fd3f444bde37b684d8c7d78f7c13c56804ddd0eef36",
+ "season": 2026,
+ "status": "proposal: not loaded by any issue; adopted only by a new parameter file after review",
+ "store_read_as_of": "2026-11-20T00:00:00+00:00",
+ "temperatures": {
+  "baseline1": {
+   "sun0200": {
+    "weekly": {
+     "log_likelihood": -905.3526428371708,
+     "picks": 700,
+     "releases": 28,
+     "tau": 1.7193130833932286
+    }
+   },
+   "tminus60": {
+    "weekly": {
+     "log_likelihood": -682.103835812746,
+     "picks": 700,
+     "releases": 28,
+     "tau": 1.1100730185064407
+    }
+   }
+  },
+  "baseline2": {
+   "sun0200": {
+    "weekly": {
+     "log_likelihood": -1.4428073792887327e-06,
+     "picks": 700,
+     "releases": 28,
+     "tau": 0.05000000623914795
+    }
+   },
+   "tminus60": {
+    "weekly": {
+     "log_likelihood": -1.4428073792887327e-06,
+     "picks": 700,
+     "releases": 28,
+     "tau": 0.05000000623914795
+    }
+   }
+  }
+ },
+ "trained_on": [
+  2014,
+  2015,
+  2016,
+  2017,
+  2018,
+  2019,
+  2020
+ ],
+ "weekly_penalty": {
+  "sun0200": 8.0,
+  "tminus60": 6.0
+ }
+}

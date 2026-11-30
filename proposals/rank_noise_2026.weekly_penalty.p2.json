@@ -1,0 +1,137 @@
+{
+ "code_hash": "d1096296a7f743d04bbb46af4e05f336105f220a",
+ "examples": 144,
+ "model": "orders drawn one team at a time with chance proportional to exp(-place / tau)",
+ "open_points_settings": {
+  "folds": "proposals/open_ranking_folds.p2.json",
+  "sha256": "94d0f0cd850ed8f8451b90400a6d90014d60bcf30e170e9a18edb1e8cd02341f"
+ },
+ "past_issues": 144,
+ "penalty_sha256": "9542750849871a6c4b967e13b740f88207e8658de4749d282a074f79bccd766f",
+ "problems": [
+  "2020 release 1 sun0200: LedgerError: cfbd-9 has no game with a usable margin outside its games with cfbd-30",
+  "2020 release 1 tminus60: LedgerError: cfbd-9 has no game with a usable margin outside its games with cfbd-30",
+  "2020 release 2 sun0200: LedgerError: cfbd-9 has no game with a usable margin outside its games with cfbd-30",
+  "2020 release 2 tminus60: LedgerError: cfbd-9 has no game with a usable margin outside its games with cfbd-30",
+  "2020 release 3 sun0200: LedgerError: cfbd-9 has no game with a usable margin outside its games with cfbd-30"
+ ],
+ "season": 2026,
+ "status": "proposal: not loaded by any issue; adopted only by a new parameter file after review",
+ "store_read_as_of": "2026-11-28T03:04:26.667740+00:00",
+ "temperatures": {
+  "baseline1": {
+   "sun0200": {
+    "final": {
+     "log_likelihood": -502.1316976197395,
+     "picks": 300,
+     "releases": 12,
+     "tau": 2.556297780335574
+    },
+    "opening": {
+     "log_likelihood": -775.4465483022734,
+     "picks": 300,
+     "releases": 12,
+     "tau": 5.952725982224102
+    },
+    "weekly": {
+     "log_likelihood": -2848.040283569084,
+     "picks": 1200,
+     "releases": 48,
+     "tau": 5.011221505761424
+    }
+   },
+   "tminus60": {
+    "final": {
+     "log_likelihood": -502.1316976197395,
+     "picks": 300,
+     "releases": 12,
+     "tau": 2.556297780335574
+    },
+    "opening": {
+     "log_likelihood": -507.42110496368963,
+     "picks": 300,
+     "releases": 12,
+     "tau": 2.4919347569170576
+    },
+    "weekly": {
+     "log_likelihood": -1867.5269752485576,
+     "picks": 1200,
+     "releases": 48,
+     "tau": 2.152541353350079
+    }
+   }
+  },
+  "baseline2": {
+   "sun0200": {
+    "final": {
+     "log_likelihood": -337.5778953226329,
+     "picks": 300,
+     "releases": 12,
+     "tau": 1.2883138490289487
+    },
+    "final_two_back": {
+     "log_likelihood": -550.9740769341823,
+     "picks": 300,
+     "releases": 12,
+     "tau": 2.8570226165237487
+    },
+    "opening": {
+     "log_likelihood": -638.49987691559,
+     "picks": 300,
+     "releases": 12,
+     "tau": 3.8887680224563637
+    },
+    "weekly": {
+     "log_likelihood": -1913.6770130401706,
+     "picks": 1200,
+     "releases": 48,
+     "tau": 2.142219220874343
+    }
+   },
+   "tminus60": {
+    "final": {
+     "log_likelihood": -337.5778953226329,
+     "picks": 300,
+     "releases": 12,
+     "tau": 1.2883138490289487
+    },
+    "final_two_back": {
+     "log_likelihood": -532.559462915094,
+     "picks": 300,
+     "releases": 12,
+     "tau": 2.702372283687508
+    },
+    "opening": {
+     "log_likelihood": -507.42110496368963,
+     "picks": 300,
+     "releases": 12,
+     "tau": 2.4919347569170576
+    },
+    "weekly": {
+     "log_likelihood": -1713.6851436550405,
+     "picks": 1200,
+     "releases": 48,
+     "tau": 1.8031950580402056
+    }
+   }
+  }
+ },
+ "trained_on": [
+  2014,
+  2015,
+  2016,
+  2017,
+  2018,
+  2019,
+  2020,
+  2021,
+  2022,
+  2023,
+  2024,
+  2025
+ ],
+ "weekly_penalty": {
+  "sun0200": 9.0,
+  "tminus60": 9.0
+ }
+}

@@ -42,6 +42,9 @@ from cfp.forecast.pl import (
     rank_summary,
     sample_orders,
 )
+from cfp.forecast.weekly_model import KIND as MODEL_KIND
+from cfp.forecast.weekly_model import ROLE as MODEL_ROLE
+from cfp.forecast.weekly_model import UNCHANGED, WeeklyModel
 from cfp.ingest.public_time import tuesday_after
 from cfp.open_ranking.band import BandError
 from cfp.open_ranking.frozen import Frozen
@@ -220,6 +223,103 @@ def _bubble_pairs(
     }, None
 
 
+def _calibrate_named(
+    model: WeeklyModel, season: int, issue: str, release: str, rows: Sequence[dict[str, Any]]
+) -> dict[str, Any] | None:
+    """The model's own maps on the model's own rows; Baseline 2's rows are never passed here."""
+    return _calibrate(model.calibration, season, issue, release, rows)
+
+
+def _named_model_or_reason(model: WeeklyModel, **inputs: Any) -> dict[str, Any]:
+    """The named model's block, or why it is left out. Like the field section, a fault here must not
+    cost the weekly forecast its deadline: Baseline 2 and the rest of the edition do not depend on it."""
+    try:
+        return _named_model(model, **inputs)
+    except Exception as error:
+        return {
+            "applies": False,
+            "error": f"{type(error).__name__}: {error}",
+            "role": MODEL_ROLE,
+            "params_sha256": model.sha256,
+            "unchanged": UNCHANGED,
+        }
+
+
+def _named_model(
+    model: WeeklyModel,
+    *,
+    season: int,
+    issue: str,
+    release: str,
+    stem: str,
+    start: Sequence[str],
+    losses: Mapping[str, int],
+    names: Mapping[str, str],
+    votes_missing: bool,
+    cutoff: datetime,
+    mode: str,
+) -> dict[str, Any]:
+    """The named weekly model's block (SC-06): Baseline 2's starting order with the model's own penalty
+    and temperature. Built from the same starting order and losses as Baseline 2, and read by nothing."""
+    block: dict[str, Any] = {
+        "name": model.name,
+        "model_version": model.version,
+        "role": MODEL_ROLE,
+        "label": model.label,
+        "params_sha256": model.sha256,
+        "sources": dict(model.document["sources"]),
+        "trained_on": list(model.document["trained_on"]),
+        "kind": release,
+        "unchanged": UNCHANGED,
+    }
+    if release != MODEL_KIND:
+        return block | {
+            "applies": False,
+            "reason": f"the model is for weekly releases; this issue forecasts the {release} release",
+        }
+    late = model.adopted > cutoff
+    if late and mode == "live":  # parameters written after the cutoff cannot be this issue's forecast
+        return block | {
+            "applies": False,
+            "reason": f"the model was adopted at {model.adopted.isoformat()}, after this issue's cutoff",
+        }
+    if late:
+        block["adopted_after_cutoff"] = True
+    if votes_missing:
+        block["caution"] = (
+            "outside its fit: the temperature was fitted with the AP votes outside the top 25 present, "
+            "and they are missing from this issue"
+        )
+    penalty, tau = model.penalty(issue), model.tau(issue)
+    seed = int(sha256_hex(f"rank-noise|{stem}|named-model".encode())[:12], 16)
+    placed = baseline2(start, losses, penalty)
+    counts = rank_frequencies(sample_orders(len(placed), tau, PATHS, seed=seed), RANKED)
+    rows: list[dict[str, Any]] = [
+        {
+            "team_id": p.team_id,
+            "name": names[p.team_id],
+            "position": p.position,
+            "initial": p.initial,
+            "losses": p.losses,
+            "adjusted": p.adjusted,
+        }
+        | rank_summary([int(c) for c in counts[place]], PATHS, CUTS, RANKED)
+        for place, p in enumerate(placed)
+    ]
+    return block | {
+        "applies": True,
+        "places_per_loss": penalty,
+        "tau": tau,
+        "paths": PATHS,
+        "seed": seed,
+        # the model was fitted on past issues that had these votes; say so when this one does not
+        "ap_votes_outside_25_present": not votes_missing,
+        "top25": [row["team_id"] for row in rows[:RANKED]],
+        "calibration": _calibrate_named(model, season, issue, release, rows),
+        "rows": rows,
+    }
+
+
 def build_issue(
     lake: Lake,
     *,
@@ -241,6 +341,7 @@ def build_issue(
     designations: Designations | None = None,
     pairing_files: tuple[Path, Path] | None = None,
     calibration: Calibration | None = None,
+    weekly_model: WeeklyModel | None = None,
 ) -> Issue:
     """The forecast for the committee release revealed at `reveal`, from inputs public at the issue cutoff.
 
@@ -255,7 +356,12 @@ def build_issue(
     With `frozen` parameters and the hand-kept `lists`, open points are built at the cutoff (SC-04a) and
     break ties among teams level on AP standing. If that build cannot be made, the issue still goes out:
     open points are listed as a missing input and the reason is in `open_points_error`.
+
+    `weekly_model` is a setting (SC-06). Without it the edition is what it always was. With it, a named
+    model is published beside Baseline 2 for weekly releases; nothing else in the edition reads it.
     """
+    if weekly_model is not None and weekly_model.season != season:
+        raise ValueError(f"the weekly model is for {weekly_model.season}, not {season}")
     if noise is not None and noise.season != season:
         raise ValueError(f"the rank-noise parameters are for {noise.season}, not {season}")
     if revision < 1:
@@ -428,6 +534,23 @@ def build_issue(
             "pairwise_error": pairwise_error,
             "note": "A count of no paths or every path is published half a path short of 0 or 1.",
         }
+    named_model = (
+        _named_model_or_reason(
+            weekly_model,
+            season=season,
+            issue=issue,
+            release=release_kind(target, len(schedule)),
+            stem=stem,
+            start=start,
+            losses=losses,
+            names=names,
+            votes_missing="ap_votes_outside_25" in missing,
+            cutoff=cutoff,
+            mode=mode,
+        )
+        if weekly_model is not None
+        else None
+    )
     inputs = [input_id(name, read[name], lake.spec(name).key) for name in TABLES]
     field_section: dict[str, Any] | None = None
     field_error: str | None = None
@@ -500,6 +623,8 @@ def build_issue(
     inputs.append(f"draw:{len(draw)}:{sha256_hex(canonical(dict(sorted(draw.items()))))}")
     if noise is not None:
         inputs.append(f"rank-noise:{noise.sha256}")
+    if weekly_model is not None:
+        inputs.append(f"weekly-model:{weekly_model.sha256}")
     if designations is not None:
         inputs.append(f"designations:{designations.sha256}")
     if feature is not None:
@@ -555,6 +680,8 @@ def build_issue(
         "code_hash": code_hash,
         "rule_version_id": RULE_VERSION,
     }
+    if named_model is not None:  # only with the setting on: without it the document has no such key
+        doc["forecasts"]["named_model"] = named_model
     body = canonical(doc)
     return Issue(edition_id, doc, body, sha256_hex(body), cutoff, reveal)
 

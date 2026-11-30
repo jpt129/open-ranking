@@ -80,6 +80,18 @@ def build_parser() -> argparse.ArgumentParser:
     fit_noise.add_argument(
         "--correct", metavar="REASON", help="write a numbered correction beside the earlier fit"
     )
+    adopt = forecast_kinds.add_parser(
+        "adopt-weekly-model",
+        help="write the season's named weekly model once, from proposal files (turns the setting on)",
+    )
+    adopt.add_argument("--season", type=int, required=True)
+    adopt.add_argument("--frozen", default="frozen")
+    adopt.add_argument("--name", required=True, help="the model's public name; not a baseline's")
+    adopt.add_argument("--label", required=True, help="the referee's label, word for word")
+    adopt.add_argument("--version", required=True, help="the model version, as it will be announced")
+    adopt.add_argument("--penalty", required=True, help="proposal file: the penalty per cutoff")
+    adopt.add_argument("--rank-noise", required=True, help="proposal file: the refitted temperatures")
+    adopt.add_argument("--calibration", help="proposal file: the maps; without it P(top 25) is raw")
     draw = forecast_kinds.add_parser("draw", help="write the season's tiebreak draw to the data directory")
     draw.add_argument("--season", type=int, required=True)
     check = forecast_kinds.add_parser(
@@ -549,6 +561,37 @@ def _forecast_pairings(args: argparse.Namespace) -> int:
     return 1 if found.faults else 0
 
 
+def _forecast_adopt_weekly_model(args: argparse.Namespace) -> int:
+    """Write the season's named weekly model once. From then on every issue of the season carries it."""
+    from cfp.common.timeutil import utc_now
+    from cfp.forecast.weekly_model import WeeklyModelError, model_document, write_weekly_model
+
+    code = _code_hash()
+    if code == "unknown" or code.endswith("-dirty"):
+        print("refused: parameters are written from committed code only", file=sys.stderr)
+        return 1
+    try:
+        document = model_document(
+            args.season,
+            name=args.name,
+            label=args.label,
+            version=args.version,
+            adopted=utc_now(),
+            penalty=args.penalty,
+            rank_noise=args.rank_noise,
+            calibration=args.calibration,
+        ) | {"code_hash": code}
+        path, digest = write_weekly_model(args.frozen, args.season, document)
+    except WeeklyModelError as error:
+        print(f"refused: {error}", file=sys.stderr)
+        return 1
+    for issue, cell in document["cutoffs"].items():
+        print(f"{issue}: {cell['penalty']:g} places per loss, tau {cell['tau']:.3f}")
+    print("P(top 25): " + ("mapped where its check passed" if document["calibration"] else "raw"))
+    print(f"{path}: sha256 {digest}")
+    return 0
+
+
 def _forecast_due(args: argparse.Namespace) -> int:
     from datetime import datetime
 
@@ -646,6 +689,13 @@ def _forecast_issue(args: argparse.Namespace, clock: Callable[[], datetime] | No
         calibration = load_calibration(args.frozen, args.season)
     except CalibrationError as error:
         print(f"note: no calibrated column: {error}", file=sys.stderr)
+    weekly_model = None
+    try:  # a setting: with no file for the season the issue is built as it always was
+        from cfp.forecast.weekly_model import WeeklyModelError, load_weekly_model
+
+        weekly_model = load_weekly_model(args.frozen, args.season)
+    except (WeeklyModelError, OSError) as error:  # a broken file must not cost the issue its deadline
+        print(f"WARNING: the named weekly model is left out: {error}", file=sys.stderr)
     try:
         built = build_issue(
             lake,
@@ -665,6 +715,7 @@ def _forecast_issue(args: argparse.Namespace, clock: Callable[[], datetime] | No
             open_points_note=note,
             noise=noise,
             calibration=calibration,
+            weekly_model=weekly_model,
             designations=designations,
             pairing_files=(data / "title_games.csv", data / "title_scenarios.csv"),
         )
@@ -1102,6 +1153,18 @@ def _score(args: argparse.Namespace, clock: Callable[[], datetime] | None = None
                 f" | rank error {miss if miss is None else round(miss, 2)}"
                 f" on {card['rank_error']['jointly_ranked']}"
             )
+        rival = edition.get("challenger")
+        if rival and rival["scored"]:
+            miss = rival["rank_error"]["mean_abs_error"]
+            print(
+                f"    challenger {rival['name']}: S {rival['score']:.5f}"
+                f" | top 35 and actual {rival['secondary']['score']:.5f}"
+                f" | exact slots {rival['exact_slots']:2d}"
+                f" | rank error {miss if miss is None else round(miss, 2)}"
+                f" ({rival['referee_label']})"
+            )
+        elif rival:
+            print(f"    challenger {rival['name']}: not scored ({rival['why']})")
         column = edition["top25_column"]
         if column:
             print(
@@ -1654,6 +1717,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _forecast_fit_calibration(args)
     elif args.command == "forecast" and args.kind == "fit-noise":
         return _forecast_fit_noise(args)
+    elif args.command == "forecast" and args.kind == "adopt-weekly-model":
+        return _forecast_adopt_weekly_model(args)
     elif args.command == "forecast" and args.kind == "draw":
         return _forecast_draw(args)
     elif args.command == "forecast" and args.kind == "pairings":
