@@ -90,11 +90,13 @@ def consequences(
     eligible: Mapping[str, bool],
     champions: Mapping[str, str],
     final: bool,
+    pairs: Mapping[str, tuple[str, str]] | None = None,
 ) -> dict[str, Any]:
     """Every change to a bid, a bye or a home game between the two orders under the same rules (CG-02).
 
     Before Selection Day the result is provisional: a conference with no champion yet is represented by its
-    best-placed team in each order. Teams the committee did not rank follow its 25 in Open Ranking order,
+    best-placed team in each order, or by the higher-placed of the two teams in its title game when `pairs`
+    has that pairing. Teams the committee did not rank follow its 25 in Open Ranking order,
     because the committee publishes no order below 25. If a team from that borrowed tail reaches the
     committee's field (an unranked champion, or the group place), the result is not final and says so: that
     place is the same team in both orders by construction and can never be flagged.
@@ -115,7 +117,7 @@ def consequences(
     for name, order in orders.items():
         setup = Setup(rules.first_season, order, members, eligible, {}, {}, dict(champions), {}, frozenset())
         try:
-            today = field_today(setup, rules)
+            today = field_today(setup, rules, pairs)
         except FieldError as error:
             raise ValueError(f"the {name} order cannot be run through the rules: {error}") from error
         fields[name] = {e.team_id: e for e in today.entries if e.qualifier}
@@ -148,6 +150,11 @@ def consequences(
                 )
     borrowed = sorted(t for t in fields["committee"] if t not in ranked)
     standing = bool(stand_ins["open"] or stand_ins["committee"])
+    used = {
+        league: list(two)
+        for league, two in sorted((pairs or {}).items())
+        if league in stand_ins["open"] or league in stand_ins["committee"]
+    }
     notes = []
     if final and not standing and not borrowed:
         notes.append("Final: both orders are run with the conference champions on file.")
@@ -156,6 +163,11 @@ def consequences(
             "Provisional: where a title is not decided, the conference's best-placed team in each order "
             "stands in for its champion. That is an assumption, not a forecast."
         )
+        if used:
+            notes.append(
+                "Where the pairing of a title game is on file, the stand-in is the higher-placed of its two "
+                "teams in each order."
+            )
     if borrowed:
         notes.append(
             "Not final: the committee's field includes a team it did not rank. The committee publishes no "
@@ -165,7 +177,8 @@ def consequences(
         "provisional": not final or standing or bool(borrowed),
         "committee_tail": "teams the committee did not rank follow its 25 in Open Ranking order",
         "committee_field_from_tail": borrowed,
-        "scenario": {"open": stand_ins["open"], "committee": stand_ins["committee"], "note": " ".join(notes)},
+        "scenario": {"open": stand_ins["open"], "committee": stand_ins["committee"], "note": " ".join(notes)}
+        | ({"title_pairings": used} if used else {}),
         "field": {name: sorted(found, key=lambda t: found[t].seed or 0) for name, found in fields.items()},
         "flags": flags,
     }

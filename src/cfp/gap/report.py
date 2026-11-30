@@ -18,6 +18,7 @@ from typing import Any, Final
 import polars as pl
 
 from cfp.forecast.observations import fbs_field
+from cfp.forecast.pairings import resolve_pairings
 from cfp.gap.core import aggregate, consequences, reasons, team_rows
 from cfp.ingest.cfp_releases import load_schedule
 from cfp.open_ranking.release import PRODUCT as OPEN_PRODUCT
@@ -64,6 +65,8 @@ class Inputs:
     mode: str = "live"
     eligible: Mapping[str, bool] | None = None  # the store's eligibility table; None in a hand-built test
     passed_over: Sequence[str] = ()  # later editions not used, with the reason
+    pairs: Mapping[str, tuple[str, str]] | None = None  # title pairings on file at the reveal, by conference
+    pairs_note: str | None = None  # why no pairing could be read, if so
 
 
 @dataclass(frozen=True)
@@ -160,6 +163,30 @@ def load_inputs(lake: Lake, data: Path, release_id: str, *, now: datetime, mode:
         if problems:
             raise GapRefused("Selection Day flags need every champion: " + "; ".join(problems))
         champions = found[season]
+    pairs: dict[str, tuple[str, str]] = {}
+    pairs_note = None
+    if (
+        number != scheduled
+    ):  # before Selection Day a stand-in comes from the title pairing where one is on file
+        try:
+            schedule = lake.as_of("games", reveal, mode).frame.filter(pl.col("season") == season)
+            found_pairs = resolve_pairings(
+                data / "title_games.csv",
+                None,
+                season,
+                reveal,
+                {name: team for team, name in names.items()},
+                schedule,
+                members,
+                load_rules(season).named,
+            )
+            pairs = {
+                league: (p.team_a, p.team_b)
+                for league, p in found_pairs.decided.items()
+                if p.basis != "cfbd_schedule"  # the conference's word only, never the schedule alone
+            }
+        except Exception as error:  # the report still goes out, on the best-placed teams, and says so
+            pairs_note = f"title pairings could not be read ({type(error).__name__}: {error})"
     remarks = lake.as_of("chair_remarks", now, mode, season=season).frame
     said = [
         {"url": r["url"], "published_utc": r["published_utc"].isoformat()}
@@ -183,6 +210,8 @@ def load_inputs(lake: Lake, data: Path, release_id: str, *, now: datetime, mode:
         mode,
         eligible,
         passed,
+        pairs,
+        pairs_note,
     )
 
 
@@ -219,7 +248,10 @@ def build_gap(inputs: Inputs, *, revision: int = 1, code_hash: str) -> Gap:
             eligible=eligible,
             champions=inputs.champions,
             final=inputs.release_no == inputs.releases,
+            pairs=inputs.pairs,
         )
+        if inputs.pairs_note:
+            effects["scenario"]["note"] += f" Note: {inputs.pairs_note}; stand-ins are the best-placed teams."
     except ValueError as error:
         raise GapRefused(str(error)) from error
     for row in rows:

@@ -202,3 +202,21 @@ def test_every_path_is_handed_to_the_bracket_check() -> None:
 
     with pytest.raises(FieldError, match="path 0: seed 5"):
         run(setup(), paths, rules, BASELINE.with_tau(1.3), seed=11, check=broken)
+
+
+def test_a_stand_in_comes_from_the_title_pairing_when_one_is_on_file() -> None:
+    """John, 30 Nov 2026: with a pairing on file the stand-in is the higher-placed of its two teams."""
+    rules, members = load_rules(2026), league()
+    plain = field_today(setup(), rules)
+    sec = [team for team in TEAMS if members[team] == "sec"]
+    assert plain.stand_ins["sec"] == sec[0]
+    paired = field_today(setup(), rules, pairs={"sec": (sec[2], sec[1])})
+    assert paired.stand_ins["sec"] == sec[1]  # the higher of the two, not the league's best-placed team
+    assert {c: t for c, t in paired.stand_ins.items() if c != "sec"} == {
+        c: t for c, t in plain.stand_ins.items() if c != "sec"
+    }
+    assert field_today(setup(), rules, pairs={}) == plain  # no pairing: as before
+    # a champion already decided is not replaced, and a pairing naming no team in the order changes nothing
+    decided = field_today(setup(champions={"sec": sec[3]}), rules, pairs={"sec": (sec[2], sec[1])})
+    assert "sec" not in decided.stand_ins
+    assert field_today(setup(), rules, pairs={"sec": ("X1", "X2")}).stand_ins["sec"] == sec[0]

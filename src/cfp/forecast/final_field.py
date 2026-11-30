@@ -246,11 +246,14 @@ class Today:
     stand_ins: dict[str, str]  # conference -> the team standing in for a champion not yet decided
 
 
-def field_today(setup: Setup, rules: SeasonRules) -> Today:
+def field_today(
+    setup: Setup, rules: SeasonRules, pairs: Mapping[str, tuple[str, str]] | None = None
+) -> Today:
     """The field if the season ended now: the starting order with losses on the books, no noise, no games.
 
     A title not yet decided has no champion, so each such conference's best-placed team stands in for one.
-    That is an assumption, shown as such; it is not a forecast.
+    That is an assumption, shown as such; it is not a forecast. `pairs` gives the two teams of a title game
+    whose pairing is on file: the stand-in is then the higher-placed of those two.
     """
     lost = {
         team: setup.regular_losses.get(team, 0) + setup.title_losses.get(team, 0) for team in setup.initial
@@ -270,6 +273,8 @@ def field_today(setup: Setup, rules: SeasonRules) -> Today:
         if conference in champions:
             continue
         best = next((team for team in order if setup.conference_of.get(team) == conference), None)
+        if pairs and conference in pairs:
+            best = next((team for team in order if team in pairs[conference]), best)
         if best is not None:
             champions[conference] = best
             stand_ins[conference] = best

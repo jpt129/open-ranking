@@ -321,3 +321,24 @@ def test_gap_command_writes_once(
     assert (
         cli._gap(args, Clock(reveal.replace(year=2026, month=12, day=1, hour=23))) == 1
     )  # before the reveal
+
+
+def test_the_stand_in_champion_is_one_of_the_two_teams_in_the_title_game() -> None:
+    """With a title pairing on file, each order's stand-in is the higher-placed of its two teams (CG-02)."""
+    sec = [team for team in TEAMS if MEMBERS[team] == "sec"]
+    plain = run(TEAMS[:25])
+    assert plain["scenario"]["open"]["sec"] == sec[0]
+    assert "title_pairings" not in plain["scenario"]
+    pairs = {"sec": (sec[2], sec[1])}
+    committee = [
+        *[t for t in TEAMS[:25] if t != sec[2]][:3],
+        sec[2],
+        *[t for t in TEAMS[:25] if t != sec[2]][3:],
+    ]
+    got = consequences(
+        RULES, TEAMS, committee, members=MEMBERS, eligible={}, champions={}, final=False, pairs=pairs
+    )
+    assert got["scenario"]["open"]["sec"] == sec[1]
+    assert got["scenario"]["committee"]["sec"] == sec[2]  # the committee has the other team higher
+    assert got["scenario"]["title_pairings"] == {"sec": [sec[2], sec[1]]}
+    assert "title game" in got["scenario"]["note"]
