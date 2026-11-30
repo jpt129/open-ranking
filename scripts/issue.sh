@@ -15,6 +15,10 @@ cd "$(dirname "$0")/.." || exit 1
 SEASON=${SEASON:-2026}
 LAKE=${LAKE:-lake}
 RUN="${UV:-uv} run cfp"
+# The weekly challenger as John ruled it on 30 Nov 2026. Used by the rehearsal only; the label is the referee's.
+CHALLENGER_NAME="Weekly challenger: fitted loss penalty"
+CHALLENGER_VERSION="wlp-2026-p2"
+CHALLENGER_LABEL="challenger, not promoted: VT-14 is not met (bubble Brier not measured); weekly rank score better on the 2017–2025 replay, test not blind; published beside the baseline under John's 28 Nov ruling"
 CAPTURE_LIMIT=120 # seconds allowed to the second capture, four minutes before the cutoff
 
 say() { echo "$(date -u +%FT%TZ) $*"; }
@@ -95,6 +99,26 @@ if [ "${REHEARSAL:-}" = "1" ]; then
     $RUN --lake "$copy" forecast issue --season "$SEASON" --issue "$r_issue" --reveal "$r_reveal" \
         --now "$r_now" --no-proof --allow-unresolved
     code=$?
+    ${UV:-uv} run python scripts/rehearsal_summary.py "$copy"
+    if [ "$code" -eq 0 ] && [ ! -e "frozen/weekly_model_$SEASON.json" ] &&
+        [ -e "proposals/weekly_penalty_$SEASON.p2.json" ]; then
+        # The setting is off. Run the same dry issue again with the weekly challenger adopted into a temporary
+        # copy of the settings, so one rehearsal shows the edition with the setting off and on.
+        say "REHEARSAL: again, with the weekly challenger adopted into a temporary copy of the settings"
+        settings=$(mktemp -d)
+        cp -R frozen/. "$settings/"
+        copy_on=$(mktemp -d)
+        cp -R "$LAKE/normalized" "$copy_on/normalized"
+        $RUN forecast adopt-weekly-model --season "$SEASON" --frozen "$settings" \
+            --name "$CHALLENGER_NAME" --version "$CHALLENGER_VERSION" --label "$CHALLENGER_LABEL" \
+            --penalty "proposals/weekly_penalty_$SEASON.p2.json" \
+            --rank-noise "proposals/rank_noise_$SEASON.weekly_penalty.p2.json" \
+            --calibration "proposals/calibration_$SEASON.weekly_penalty.p2.json" &&
+            $RUN --lake "$copy_on" forecast issue --season "$SEASON" --issue "$r_issue" --reveal "$r_reveal" \
+                --frozen "$settings" --now "$r_now" --no-proof --allow-unresolved
+        code=$?
+        ${UV:-uv} run python scripts/rehearsal_summary.py "$copy_on"
+    fi
     say "REHEARSAL finished, status=$code (edition in $copy/editions)"
     exit $code
 fi
