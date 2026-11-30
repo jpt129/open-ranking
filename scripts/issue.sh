@@ -3,7 +3,7 @@
 # hours); safe to start more than once.
 #
 #   LAKE=<lake dir> scripts/issue.sh              the issue due now
-#   REHEARSAL=1 LAKE=<lake dir> scripts/issue.sh  full run in replay mode against a temporary copy of the lake
+#   REHEARSAL=1 LAKE=<lake dir> scripts/issue.sh  dry run of the next issue against a temporary copy of the lake
 #
 # Before the cutoff it refreshes inputs: committee releases, AP poll and votes, game results (again 30, 12 and
 # 4 minutes before the cutoff, so late finals are in the store in time) and a market capture. After the cutoff
@@ -32,12 +32,19 @@ capture() {
 }
 
 if [ "${REHEARSAL:-}" = "1" ]; then
-    say "REHEARSAL: refreshing inputs in $LAKE, then issuing in replay mode from a temporary copy"
+    # A dry run of the next issue (default: Issue 2) from a temporary copy: real pairings and inputs as they
+    # stand now, a frozen clock just after that issue's cutoff, no token, no tag, nothing written to $LAKE's
+    # editions. REHEARSAL_ISSUE, REHEARSAL_REVEAL and REHEARSAL_NOW choose another issue.
+    r_issue=${REHEARSAL_ISSUE:-tminus60}
+    r_reveal=${REHEARSAL_REVEAL:-2026-12-01}
+    r_now=${REHEARSAL_NOW:-2026-12-01T23:00:05+00:00}
+    say "REHEARSAL: refreshing inputs in $LAKE, then a dry run of $r_issue for the $r_reveal reveal from a temporary copy"
     other_inputs
     results
     copy=$(mktemp -d)
     cp -R "$LAKE/normalized" "$copy/normalized"
-    $RUN --lake "$copy" forecast issue --season "$SEASON" --issue sun0200 --reveal 2026-11-24 --mode replay --push
+    $RUN --lake "$copy" forecast issue --season "$SEASON" --issue "$r_issue" --reveal "$r_reveal" \
+        --now "$r_now" --no-proof --allow-unresolved
     code=$?
     say "REHEARSAL finished, status=$code (edition in $copy/editions)"
     exit $code
