@@ -248,7 +248,15 @@ def load_weekly_model(root: Path | str, season: int) -> WeeklyModel | None:
             _ = (maps.document["label"], maps.document["verification"]["cells"], maps.document["floor"])
     except WeeklyModelError:
         raise
-    except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError, RuntimeError) as error:
+    except (
+        OSError,
+        ArithmeticError,
+        LookupError,
+        ValueError,
+        TypeError,
+        AttributeError,
+        RuntimeError,
+    ) as error:
         # whatever is wrong with the file, the caller hears one kind of error and can go on without it
         raise WeeklyModelError(f"{path} cannot be read: {type(error).__name__}: {error}") from error
     return found

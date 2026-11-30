@@ -609,7 +609,10 @@ def test_a_model_adopted_after_the_cutoff_is_left_out_of_a_live_issue(
     assert block["applies"] is False
     assert "after this issue's cutoff" in block["reason"]
     assert "rows" not in block
-    assert same_bytes(on, off, late.sha256)
+    assert f"weekly-model:{late.sha256}" not in on["inputs"]  # written after the cutoff: not an input
+    rest = copy.deepcopy(on)
+    del rest["forecasts"]["named_model"]
+    assert canonical(rest) == canonical(off)
     # a replay may build it, and says so
     again = issue(world(tmp_path / "c"), reveals=WEEKLY, mode="replay", **extra, weekly_model=late).doc
     assert again["forecasts"]["named_model"]["applies"] is True

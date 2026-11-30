@@ -94,6 +94,7 @@ def _challenger(
         "label": f"challenger: {block.get('name')}",
         "referee_label": block.get("label"),
         "params_sha256": block.get("params_sha256"),
+        "applied": bool(block.get("applies")),
     }
     if not block.get("applies"):
         why = block.get("reason") or block.get("error") or "the edition gives no reason"
@@ -116,14 +117,17 @@ def _challenger(
             if calibrated
             else None
         )
-    except (KeyError, TypeError, ValueError) as error:
+    except (LookupError, TypeError, ValueError, AttributeError, ArithmeticError) as error:
         return card | {"scored": False, "why": f"{type(error).__name__}: {error}"}
     return scored | card | {"scored": True, "forecast": "sampled ranks", "top25_column": column}
 
 
 def fitted_status(editions: Sequence[Mapping[str, Any]]) -> tuple[str, list[str]]:
     """What the scorecard says about a fitted model: nothing new unless an edition carried a challenger."""
-    names = sorted({str(e["challenger"]["name"]) for e in editions if e.get("challenger")})
+    # issued means the block applied: an edition that left the model out carried no challenger forecast
+    names = sorted(
+        {str(e["challenger"]["name"]) for e in editions if (e.get("challenger") or {}).get("applied")}
+    )
     if not names:
         return "not issued", list(NOTES)
     told = (

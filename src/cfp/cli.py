@@ -691,10 +691,10 @@ def _forecast_issue(args: argparse.Namespace, clock: Callable[[], datetime] | No
         print(f"note: no calibrated column: {error}", file=sys.stderr)
     weekly_model = None
     try:  # a setting: with no file for the season the issue is built as it always was
-        from cfp.forecast.weekly_model import WeeklyModelError, load_weekly_model
+        from cfp.forecast.weekly_model import load_weekly_model
 
         weekly_model = load_weekly_model(args.frozen, args.season)
-    except (WeeklyModelError, OSError) as error:  # a broken file must not cost the issue its deadline
+    except Exception as error:  # whatever is wrong with the file, it must not cost the issue its deadline
         print(f"WARNING: the named weekly model is left out: {error}", file=sys.stderr)
     try:
         built = build_issue(

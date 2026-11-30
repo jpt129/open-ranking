@@ -230,11 +230,21 @@ def _calibrate_named(
     return _calibrate(model.calibration, season, issue, release, rows)
 
 
+def _model_is_input(model: WeeklyModel, cutoff: datetime, mode: str) -> bool:
+    """A file written after a live cutoff is no input of that issue; the block says why it is left out."""
+    try:
+        return not (mode == "live" and model.adopted > cutoff)
+    except Exception:  # a hand-made object with no date: the block reports the fault
+        return True
+
+
 def _named_model_or_reason(model: WeeklyModel, **inputs: Any) -> dict[str, Any]:
     """The named model's block, or why it is left out. Like the field section, a fault here must not
     cost the weekly forecast its deadline: Baseline 2 and the rest of the edition do not depend on it."""
     try:
-        return _named_model(model, **inputs)
+        block = _named_model(model, **inputs)
+        canonical(block)  # a block the edition could not be written with is a fault of the block
+        return block
     except Exception as error:
         return {
             "applies": False,
@@ -623,7 +633,7 @@ def build_issue(
     inputs.append(f"draw:{len(draw)}:{sha256_hex(canonical(dict(sorted(draw.items()))))}")
     if noise is not None:
         inputs.append(f"rank-noise:{noise.sha256}")
-    if weekly_model is not None:
+    if weekly_model is not None and _model_is_input(weekly_model, cutoff, mode):
         inputs.append(f"weekly-model:{weekly_model.sha256}")
     if designations is not None:
         inputs.append(f"designations:{designations.sha256}")
