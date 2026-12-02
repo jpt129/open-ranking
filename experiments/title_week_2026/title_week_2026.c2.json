@@ -1,0 +1,1156 @@
+{
+ "as_of_utc": "2026-12-02T19:17:13.311007+00:00",
+ "code_hash": "075ced6411722c2c1be7ce4bc288a61e10ac981f",
+ "group": {
+  "keep": 0.9230769230769231,
+  "kept": 11,
+  "rule": "(kept + 1) / (won + 2) over group leaders that won in title week",
+  "won": 11
+ },
+ "issue": [
+  "tminus60"
+ ],
+ "label": "challenger, not promoted: built on 2 Dec 2026 after the first challenger, with 2014-2025, the 2026 forecasts and the 1 Dec list in view, and after a bookmaker's price for one team was quoted in conversation (no price is read and no setting was chosen from one); the referee's review of the first challenger applies and this one has had none of its own; the open-points term added nothing to the fit of who passes a loser on seasons left out, though the replayed field score is better with it; the six-conference group rule is not tested by the replay; test not blind; an unpublished experiment on a branch, 2026 is one season, a pilot.",
+ "model": {
+  "drop_regular": 5.0,
+  "drop_title": 0.0,
+  "group_keep": 0.9230769230769231,
+  "lift_title": 2.0,
+  "name": "title_week_c2",
+  "passer": {
+   "const": 1.7588229473559278,
+   "per_kcp": 0.03868067056598838,
+   "per_place": -0.6922364716562691,
+   "reach": 8,
+   "won": 1.9882867025701858
+  },
+  "tau": 1.2602288232496197
+ },
+ "model_version": "title_week_c2",
+ "problems": [
+  "2020 release 1 sun0200: LedgerError: cfbd-9 has no game with a usable margin outside its games with cfbd-30",
+  "2020 release 1 tminus60: LedgerError: cfbd-9 has no game with a usable margin outside its games with cfbd-30",
+  "2020 release 2 sun0200: LedgerError: cfbd-9 has no game with a usable margin outside its games with cfbd-30",
+  "2020 release 2 tminus60: LedgerError: cfbd-9 has no game with a usable margin outside its games with cfbd-30",
+  "2020 release 3 sun0200: LedgerError: cfbd-9 has no game with a usable margin outside its games with cfbd-30"
+ ],
+ "replay": {
+  "decisions": {
+   "title_week_c1": {
+    "bubble_brier_change": -0.01320387926470587,
+    "promote": true,
+    "reason": "primary score improved (0.0513963 to 0.0451292) and bubble Brier changed by -0.0132",
+    "seasons": 9
+   },
+   "title_week_c2": {
+    "bubble_brier_change": -0.02007878349999999,
+    "promote": true,
+    "reason": "primary score improved (0.0513963 to 0.0436498) and bubble Brier changed by -0.0201",
+    "seasons": 9
+   },
+   "title_week_c2_no_resume": {
+    "bubble_brier_change": -0.014777933499999993,
+    "promote": true,
+    "reason": "primary score improved (0.0513963 to 0.0457007) and bubble Brier changed by -0.0148",
+    "seasons": 9
+   }
+  },
+  "held_out": [
+   2017,
+   2018,
+   2019,
+   2020,
+   2021,
+   2022,
+   2023,
+   2024,
+   2025
+  ],
+  "models": {
+   "baseline": {
+    "brier": 0.016591566217592592,
+    "bubble_brier": 0.10539652652941175,
+    "bubble_n": 85,
+    "by_era": {
+     "12-team, champions_first seeding": {
+      "bye": {
+       "brier": 0.0033708833749999997,
+       "log_loss": 0.012835077949149344,
+       "n": 60
+      },
+      "field": {
+       "brier": 0.019398664333333333,
+       "log_loss": 0.05648894754707875,
+       "n": 60
+      }
+     },
+     "12-team, rank seeding": {
+      "bye": {
+       "brier": 0.014883927833333333,
+       "log_loss": 0.043624028253016464,
+       "n": 60
+      },
+      "field": {
+       "brier": 0.02841096320833333,
+       "log_loss": 0.08059998501254226,
+       "n": 60
+      }
+     },
+     "4-team, rank seeding": {
+      "bye": {
+       "brier": 2.5000000000000005e-09,
+       "log_loss": 5.000125004166272e-05,
+       "n": 420
+      },
+      "field": {
+       "brier": 0.014502066916666667,
+       "log_loss": 0.04649684690169945,
+       "n": 420
+      }
+     }
+    },
+    "by_lead": {
+     "tminus60": {
+      "bye": {
+       "brier": 0.002028314300925926,
+       "log_loss": 0.006312123883606383,
+       "n": 540
+      },
+      "field": {
+       "brier": 0.016591566217592592,
+       "log_loss": 0.05139631787461302,
+       "n": 540
+      }
+     }
+    },
+    "by_route": {
+     "at_large": {
+      "brier": 0.01659139049537037,
+      "log_loss": 0.05136882220539834,
+      "n": 540
+     },
+     "automatic": {
+      "brier": 1.782222222222217e-07,
+      "log_loss": 7.749691925634454e-05,
+      "n": 540
+     }
+    },
+    "by_season": {
+     "2017": 1.390163067026699,
+     "2018": 1.4070878129903686,
+     "2019": 1.3688527286195369,
+     "2020": 2.6381383328221624,
+     "2021": 1.4503599465560844,
+     "2022": 3.5392235492792348,
+     "2023": 7.734850261419684,
+     "2024": 3.3893368528247247,
+     "2025": 4.835999100752535
+    },
+    "bye": {
+     "brier": 0.002028314300925926,
+     "log_loss": 0.006312123883606383,
+     "n": 540
+    },
+    "log_loss": 0.05139631787461302,
+    "log_loss_sum": 27.75401165229103,
+    "n": 540
+   },
+   "title_week_c1": {
+    "brier": 0.014513376305555556,
+    "bubble_brier": 0.09219264726470588,
+    "bubble_n": 85,
+    "by_era": {
+     "12-team, champions_first seeding": {
+      "bye": {
+       "brier": 0.0009470827083333332,
+       "log_loss": 0.006235368384038265,
+       "n": 60
+      },
+      "field": {
+       "brier": 0.015391360166666666,
+       "log_loss": 0.0430462171703407,
+       "n": 60
+      }
+     },
+     "12-team, rank seeding": {
+      "bye": {
+       "brier": 0.004501625499999999,
+       "log_loss": 0.02084456565055771,
+       "n": 60
+      },
+      "field": {
+       "brier": 0.023690788874999997,
+       "log_loss": 0.067130316131996,
+       "n": 60
+      }
+     },
+     "4-team, rank seeding": {
+      "bye": {
+       "brier": 2.5000000000000005e-09,
+       "log_loss": 5.000125004166272e-05,
+       "n": 420
+      },
+      "field": {
+       "brier": 0.013076891101190476,
+       "log_loss": 0.04228374166814703,
+       "n": 420
+      }
+     }
+    },
+    "by_lead": {
+     "tminus60": {
+      "bye": {
+       "brier": 0.0006054139675925926,
+       "log_loss": 0.0030477714205430686,
+       "n": 540
+      },
+      "field": {
+       "brier": 0.014513376305555556,
+       "log_loss": 0.04512919166437399,
+       "n": 540
+      }
+     }
+    },
+    "by_route": {
+     "at_large": {
+      "brier": 0.014512851393518518,
+      "log_loss": 0.0450843900702945,
+      "n": 540
+     },
+     "automatic": {
+      "brier": 5.274120370370389e-07,
+      "log_loss": 9.480284412114857e-05,
+      "n": 540
+     }
+    },
+    "by_season": {
+     "2017": 1.3231648640305014,
+     "2018": 1.3515884699582235,
+     "2019": 1.3169467202976202,
+     "2020": 2.64119460293959,
+     "2021": 1.3966179620815802,
+     "2022": 2.6392304731374208,
+     "2023": 7.090428408176817,
+     "2024": 2.5827730302204417,
+     "2025": 4.02781896791976
+    },
+    "bye": {
+     "brier": 0.0006054139675925926,
+     "log_loss": 0.0030477714205430686,
+     "n": 540
+    },
+    "log_loss": 0.04512919166437399,
+    "log_loss_sum": 24.369763498761955,
+    "n": 540
+   },
+   "title_week_c2": {
+    "brier": 0.013449706291666667,
+    "bubble_brier": 0.08531774302941177,
+    "bubble_n": 85,
+    "by_era": {
+     "12-team, champions_first seeding": {
+      "bye": {
+       "brier": 0.00033959800000000015,
+       "log_loss": 0.003645495088075271,
+       "n": 60
+      },
+      "field": {
+       "brier": 0.005134527458333334,
+       "log_loss": 0.022649860480125374,
+       "n": 60
+      }
+     },
+     "12-team, rank seeding": {
+      "bye": {
+       "brier": 0.005131173458333333,
+       "log_loss": 0.023217067092655284,
+       "n": 60
+      },
+      "field": {
+       "brier": 0.022951359541666664,
+       "log_loss": 0.06484273338737359,
+       "n": 60
+      }
+     },
+     "4-team, rank seeding": {
+      "bye": {
+       "brier": 2.5000000000000005e-09,
+       "log_loss": 5.000125004166272e-05,
+       "n": 420
+      },
+      "field": {
+       "brier": 0.01328020994642857,
+       "log_loss": 0.04362217702686443,
+       "n": 420
+      }
+     }
+    },
+    "by_lead": {
+     "tminus60": {
+      "bye": {
+       "brier": 0.0006078654398148149,
+       "log_loss": 0.003023618992335799,
+       "n": 540
+      },
+      "field": {
+       "brier": 0.013449706291666667,
+       "log_loss": 0.04364975922839444,
+       "n": 540
+      }
+     }
+    },
+    "by_route": {
+     "at_large": {
+      "brier": 0.013445995972222223,
+      "log_loss": 0.04353036397122684,
+      "n": 540
+     },
+     "automatic": {
+      "brier": 3.7128194444444416e-06,
+      "log_loss": 0.0001693965072092675,
+      "n": 540
+     }
+    },
+    "by_season": {
+     "2017": 2.6100632796626897,
+     "2018": 1.576623803355945,
+     "2019": 1.528683318816327,
+     "2020": 2.672424122596574,
+     "2021": 1.6086442838916877,
+     "2022": 1.611290775674113,
+     "2023": 6.713584767285725,
+     "2024": 1.3589916288075226,
+     "2025": 3.8905640032424156
+    },
+    "bye": {
+     "brier": 0.0006078654398148149,
+     "log_loss": 0.003023618992335799,
+     "n": 540
+    },
+    "log_loss": 0.04364975922839444,
+    "log_loss_sum": 23.570869983332997,
+    "n": 540
+   },
+   "title_week_c2_no_resume": {
+    "brier": 0.014284038726851852,
+    "bubble_brier": 0.09061859302941176,
+    "bubble_n": 85,
+    "by_era": {
+     "12-team, champions_first seeding": {
+      "bye": {
+       "brier": 0.00033024599999999997,
+       "log_loss": 0.003593631556436256,
+       "n": 60
+      },
+      "field": {
+       "brier": 0.005099199791666667,
+       "log_loss": 0.022573250089390033,
+       "n": 60
+      }
+     },
+     "12-team, rank seeding": {
+      "bye": {
+       "brier": 0.005161810458333333,
+       "log_loss": 0.023325574356852664,
+       "n": 60
+      },
+      "field": {
+       "brier": 0.0229277455,
+       "log_loss": 0.06474098501394966,
+       "n": 60
+      }
+     },
+     "4-team, rank seeding": {
+      "bye": {
+       "brier": 2.5000000000000005e-09,
+       "log_loss": 5.000125004166272e-05,
+       "n": 420
+      },
+      "field": {
+       "brier": 0.014361343321428572,
+       "log_loss": 0.046284548652869024,
+       "n": 420
+      }
+     }
+    },
+    "by_lead": {
+     "tminus60": {
+      "bye": {
+       "brier": 0.0006102304398148149,
+       "log_loss": 0.00302991274039784,
+       "n": 540
+      },
+      "field": {
+       "brier": 0.014284038726851852,
+       "log_loss": 0.04570067507482476,
+       "n": 540
+      }
+     }
+    },
+    "by_route": {
+     "at_large": {
+      "brier": 0.014280029370370371,
+      "log_loss": 0.04557631049786646,
+      "n": 540
+     },
+     "automatic": {
+      "brier": 4.011856481481475e-06,
+      "log_loss": 0.0001743658269999694,
+      "n": 540
+     }
+    },
+    "by_season": {
+     "2017": 3.775582970827411,
+     "2018": 1.5453546999298324,
+     "2019": 1.5072303982201671,
+     "2020": 2.6771217256510473,
+     "2021": 1.6104519726537343,
+     "2022": 1.622569184157603,
+     "2023": 6.701199482765194,
+     "2024": 1.354395005363402,
+     "2025": 3.8844591008369798
+    },
+    "bye": {
+     "brier": 0.0006102304398148149,
+     "log_loss": 0.00302991274039784,
+     "n": 540
+    },
+    "log_loss": 0.04570067507482476,
+    "log_loss_sum": 24.678364540405372,
+    "n": 540
+   }
+  },
+  "paths": 10000,
+  "population": 60,
+  "seasons": {
+   "2017": {
+    "bubble": [
+     "cfbd-194",
+     "cfbd-2",
+     "cfbd-201",
+     "cfbd-213",
+     "cfbd-228",
+     "cfbd-275",
+     "cfbd-30",
+     "cfbd-333",
+     "cfbd-61"
+    ],
+    "field": [
+     "cfbd-201",
+     "cfbd-228",
+     "cfbd-333",
+     "cfbd-61"
+    ],
+    "models": {
+     "baseline": {
+      "drop_regular": 5.0,
+      "drop_title": 5.0,
+      "order_seed": 14117271277750,
+      "tau": 1.3095021613085236
+     },
+     "title_week_c1": {
+      "drop_regular": 5.0,
+      "drop_title": 4.5,
+      "group_keep": 0.8,
+      "lift_title": 1.5,
+      "order_seed": 14117271277750,
+      "tau": 1.2685434443864976
+     },
+     "title_week_c2": {
+      "drop_regular": 5.0,
+      "drop_title": 0.0,
+      "group_keep": 0.8,
+      "lift_title": 1.5,
+      "order_seed": 14117271277750,
+      "passer": {
+       "const": 2.929791862767408,
+       "per_kcp": 0.08050586770072536,
+       "per_place": -0.7443213023711294,
+       "reach": 8,
+       "won": 0.2045896575234779
+      },
+      "tau": 1.4286642709528679
+     },
+     "title_week_c2_no_resume": {
+      "drop_regular": 5.0,
+      "drop_title": 0.0,
+      "group_keep": 0.8,
+      "lift_title": 1.5,
+      "order_seed": 14117271277750,
+      "passer": {
+       "const": 2.723673069773921,
+       "per_kcp": 0.0,
+       "per_place": -0.7912939246769957,
+       "reach": 8,
+       "won": 0.3405109002128209
+      },
+      "tau": 1.461621176086405
+     }
+    },
+    "paths_seed": 14534489342211,
+    "trained_on": [
+     2014,
+     2015,
+     2016
+    ]
+   },
+   "2018": {
+    "bubble": [
+     "cfbd-130",
+     "cfbd-194",
+     "cfbd-201",
+     "cfbd-2116",
+     "cfbd-228",
+     "cfbd-333",
+     "cfbd-57",
+     "cfbd-61",
+     "cfbd-87"
+    ],
+    "field": [
+     "cfbd-201",
+     "cfbd-228",
+     "cfbd-333",
+     "cfbd-87"
+    ],
+    "models": {
+     "baseline": {
+      "drop_regular": 5.0,
+      "drop_title": 5.0,
+      "order_seed": 69648136600320,
+      "tau": 1.3218203853324506
+     },
+     "title_week_c1": {
+      "drop_regular": 5.0,
+      "drop_title": 4.5,
+      "group_keep": 0.8333333333333334,
+      "lift_title": 1.5,
+      "order_seed": 69648136600320,
+      "tau": 1.271072743769394
+     },
+     "title_week_c2": {
+      "drop_regular": 5.0,
+      "drop_title": 0.0,
+      "group_keep": 0.8333333333333334,
+      "lift_title": 2.0,
+      "order_seed": 69648136600320,
+      "passer": {
+       "const": 2.7667940812077725,
+       "per_kcp": 0.06972088001105592,
+       "per_place": -0.7722911900993917,
+       "reach": 8,
+       "won": 1.3283524258919261
+      },
+      "tau": 1.448116435678434
+     },
+     "title_week_c2_no_resume": {
+      "drop_regular": 5.0,
+      "drop_title": 0.0,
+      "group_keep": 0.8333333333333334,
+      "lift_title": 1.5,
+      "order_seed": 69648136600320,
+      "passer": {
+       "const": 2.59814236522376,
+       "per_kcp": 0.0,
+       "per_place": -0.8114572989886828,
+       "reach": 8,
+       "won": 1.4500141333601522
+      },
+      "tau": 1.420211841023229
+     }
+    },
+    "paths_seed": 193256350440029,
+    "trained_on": [
+     2014,
+     2015,
+     2016,
+     2017
+    ]
+   },
+   "2019": {
+    "bubble": [
+     "cfbd-194",
+     "cfbd-2",
+     "cfbd-201",
+     "cfbd-213",
+     "cfbd-228",
+     "cfbd-254",
+     "cfbd-57",
+     "cfbd-61",
+     "cfbd-99"
+    ],
+    "field": [
+     "cfbd-194",
+     "cfbd-201",
+     "cfbd-228",
+     "cfbd-99"
+    ],
+    "models": {
+     "baseline": {
+      "drop_regular": 5.0,
+      "drop_title": 5.0,
+      "order_seed": 22693662311404,
+      "tau": 1.3049474546458018
+     },
+     "title_week_c1": {
+      "drop_regular": 5.0,
+      "drop_title": 3.5,
+      "group_keep": 0.8571428571428571,
+      "lift_title": 1.5,
+      "order_seed": 22693662311404,
+      "tau": 1.2688133972447597
+     },
+     "title_week_c2": {
+      "drop_regular": 5.0,
+      "drop_title": 0.0,
+      "group_keep": 0.8571428571428571,
+      "lift_title": 2.0,
+      "order_seed": 22693662311404,
+      "passer": {
+       "const": 2.174755030241866,
+       "per_kcp": 0.054421535685245825,
+       "per_place": -0.6995353012532322,
+       "reach": 8,
+       "won": 1.061050795567281
+      },
+      "tau": 1.4277725870137095
+     },
+     "title_week_c2_no_resume": {
+      "drop_regular": 5.0,
+      "drop_title": 0.0,
+      "group_keep": 0.8571428571428571,
+      "lift_title": 2.0,
+      "order_seed": 22693662311404,
+      "passer": {
+       "const": 2.116126291975443,
+       "per_kcp": 0.0,
+       "per_place": -0.7425096197937545,
+       "reach": 8,
+       "won": 1.0837135928463928
+      },
+      "tau": 1.41197438872334
+     }
+    },
+    "paths_seed": 1827423423451,
+    "trained_on": [
+     2014,
+     2015,
+     2016,
+     2017,
+     2018
+    ]
+   },
+   "2020": {
+    "bubble": [
+     "cfbd-194",
+     "cfbd-201",
+     "cfbd-2132",
+     "cfbd-228",
+     "cfbd-245",
+     "cfbd-333",
+     "cfbd-61",
+     "cfbd-66",
+     "cfbd-87"
+    ],
+    "field": [
+     "cfbd-194",
+     "cfbd-228",
+     "cfbd-333",
+     "cfbd-87"
+    ],
+    "models": {
+     "baseline": {
+      "drop_regular": 5.0,
+      "drop_title": 5.0,
+      "order_seed": 28888920794160,
+      "tau": 1.331274206641036
+     },
+     "title_week_c1": {
+      "drop_regular": 5.0,
+      "drop_title": 3.5,
+      "group_keep": 0.875,
+      "lift_title": 1.5,
+      "order_seed": 28888920794160,
+      "tau": 1.2955682827783408
+     },
+     "title_week_c2": {
+      "drop_regular": 5.0,
+      "drop_title": 0.0,
+      "group_keep": 0.875,
+      "lift_title": 1.5,
+      "order_seed": 28888920794160,
+      "passer": {
+       "const": 1.6526285669323275,
+       "per_kcp": 0.059949981484121,
+       "per_place": -0.5940084618969899,
+       "reach": 8,
+       "won": 1.642004042714646
+      },
+      "tau": 1.4140668681998463
+     },
+     "title_week_c2_no_resume": {
+      "drop_regular": 5.0,
+      "drop_title": 0.0,
+      "group_keep": 0.875,
+      "lift_title": 2.0,
+      "order_seed": 28888920794160,
+      "passer": {
+       "const": 1.598982771683852,
+       "per_kcp": 0.0,
+       "per_place": -0.6473342842181974,
+       "reach": 8,
+       "won": 1.666720504389942
+      },
+      "tau": 1.423482608477332
+     }
+    },
+    "paths_seed": 169083898061014,
+    "trained_on": [
+     2014,
+     2015,
+     2016,
+     2017,
+     2018,
+     2019
+    ]
+   },
+   "2021": {
+    "bubble": [
+     "cfbd-130",
+     "cfbd-145",
+     "cfbd-194",
+     "cfbd-197",
+     "cfbd-2132",
+     "cfbd-239",
+     "cfbd-333",
+     "cfbd-61",
+     "cfbd-87"
+    ],
+    "field": [
+     "cfbd-130",
+     "cfbd-2132",
+     "cfbd-333",
+     "cfbd-61"
+    ],
+    "models": {
+     "baseline": {
+      "drop_regular": 5.0,
+      "drop_title": 5.0,
+      "order_seed": 77867082511239,
+      "tau": 1.3657321979169192
+     },
+     "title_week_c1": {
+      "drop_regular": 5.0,
+      "drop_title": 3.5,
+      "group_keep": 0.8888888888888888,
+      "lift_title": 1.5,
+      "order_seed": 77867082511239,
+      "tau": 1.323157189334575
+     },
+     "title_week_c2": {
+      "drop_regular": 5.0,
+      "drop_title": 0.0,
+      "group_keep": 0.8888888888888888,
+      "lift_title": 2.0,
+      "order_seed": 77867082511239,
+      "passer": {
+       "const": 1.5820528613916742,
+       "per_kcp": 0.026040283308296726,
+       "per_place": -0.6296462142012393,
+       "reach": 8,
+       "won": 1.5836209173139937
+      },
+      "tau": 1.4922210027911131
+     },
+     "title_week_c2_no_resume": {
+      "drop_regular": 5.0,
+      "drop_title": 0.0,
+      "group_keep": 0.8888888888888888,
+      "lift_title": 2.0,
+      "order_seed": 77867082511239,
+      "passer": {
+       "const": 1.5643685048827716,
+       "per_kcp": 0.0,
+       "per_place": -0.6553987592709366,
+       "reach": 8,
+       "won": 1.598563825948212
+      },
+      "tau": 1.4930280730632217
+     }
+    },
+    "paths_seed": 251717381202091,
+    "trained_on": [
+     2014,
+     2015,
+     2016,
+     2017,
+     2018,
+     2019,
+     2020
+    ]
+   },
+   "2022": {
+    "bubble": [
+     "cfbd-130",
+     "cfbd-194",
+     "cfbd-213",
+     "cfbd-228",
+     "cfbd-2628",
+     "cfbd-2633",
+     "cfbd-30",
+     "cfbd-333",
+     "cfbd-61"
+    ],
+    "field": [
+     "cfbd-130",
+     "cfbd-194",
+     "cfbd-2628",
+     "cfbd-61"
+    ],
+    "models": {
+     "baseline": {
+      "drop_regular": 5.0,
+      "drop_title": 5.0,
+      "order_seed": 156431924082382,
+      "tau": 1.3770399816096766
+     },
+     "title_week_c1": {
+      "drop_regular": 5.0,
+      "drop_title": 3.5,
+      "group_keep": 0.9,
+      "lift_title": 1.5,
+      "order_seed": 156431924082382,
+      "tau": 1.3171850379288481
+     },
+     "title_week_c2": {
+      "drop_regular": 5.0,
+      "drop_title": 0.0,
+      "group_keep": 0.9,
+      "lift_title": 2.0,
+      "order_seed": 156431924082382,
+      "passer": {
+       "const": 1.5228112273023502,
+       "per_kcp": 0.02125246795959921,
+       "per_place": -0.6194151999611968,
+       "reach": 8,
+       "won": 1.7344900979933142
+      },
+      "tau": 1.4865953169902693
+     },
+     "title_week_c2_no_resume": {
+      "drop_regular": 5.0,
+      "drop_title": 0.0,
+      "group_keep": 0.9,
+      "lift_title": 2.0,
+      "order_seed": 156431924082382,
+      "passer": {
+       "const": 1.503982700858555,
+       "per_kcp": 0.0,
+       "per_place": -0.6418967569370185,
+       "reach": 8,
+       "won": 1.7364656461325112
+      },
+      "tau": 1.4865953169902693
+     }
+    },
+    "paths_seed": 150125784560350,
+    "trained_on": [
+     2014,
+     2015,
+     2016,
+     2017,
+     2018,
+     2019,
+     2020,
+     2021
+    ]
+   },
+   "2023": {
+    "bubble": [
+     "cfbd-130",
+     "cfbd-142",
+     "cfbd-194",
+     "cfbd-2483",
+     "cfbd-251",
+     "cfbd-264",
+     "cfbd-333",
+     "cfbd-52",
+     "cfbd-61"
+    ],
+    "field": [
+     "cfbd-130",
+     "cfbd-251",
+     "cfbd-264",
+     "cfbd-333"
+    ],
+    "models": {
+     "baseline": {
+      "drop_regular": 5.0,
+      "drop_title": 5.0,
+      "order_seed": 85149540512886,
+      "tau": 1.362768092543575
+     },
+     "title_week_c1": {
+      "drop_regular": 5.0,
+      "drop_title": 3.5,
+      "group_keep": 0.9090909090909091,
+      "lift_title": 2.0,
+      "order_seed": 85149540512886,
+      "tau": 1.2808677978031027
+     },
+     "title_week_c2": {
+      "drop_regular": 5.0,
+      "drop_title": 0.0,
+      "group_keep": 0.9090909090909091,
+      "lift_title": 2.0,
+      "order_seed": 85149540512886,
+      "passer": {
+       "const": 1.654431504732412,
+       "per_kcp": 0.03224511446228739,
+       "per_place": -0.6293103024950474,
+       "reach": 8,
+       "won": 1.8958751430556426
+      },
+      "tau": 1.405229548618788
+     },
+     "title_week_c2_no_resume": {
+      "drop_regular": 5.0,
+      "drop_title": 0.0,
+      "group_keep": 0.9090909090909091,
+      "lift_title": 2.0,
+      "order_seed": 85149540512886,
+      "passer": {
+       "const": 1.6310256355534747,
+       "per_kcp": 0.0,
+       "per_place": -0.6673951101430431,
+       "reach": 8,
+       "won": 1.8745968826329016
+      },
+      "tau": 1.4115700119852388
+     }
+    },
+    "paths_seed": 69111441980646,
+    "trained_on": [
+     2014,
+     2015,
+     2016,
+     2017,
+     2018,
+     2019,
+     2020,
+     2021,
+     2022
+    ]
+   },
+   "2024": {
+    "bubble": [
+     "cfbd-145",
+     "cfbd-213",
+     "cfbd-2390",
+     "cfbd-251",
+     "cfbd-2567",
+     "cfbd-2579",
+     "cfbd-2633",
+     "cfbd-333",
+     "cfbd-68",
+     "cfbd-84",
+     "cfbd-9"
+    ],
+    "field": [
+     "cfbd-194",
+     "cfbd-213",
+     "cfbd-228",
+     "cfbd-2483",
+     "cfbd-251",
+     "cfbd-2567",
+     "cfbd-2633",
+     "cfbd-61",
+     "cfbd-68",
+     "cfbd-84",
+     "cfbd-87",
+     "cfbd-9"
+    ],
+    "models": {
+     "baseline": {
+      "drop_regular": 5.0,
+      "drop_title": 5.0,
+      "order_seed": 259389731496222,
+      "tau": 1.3357948460803286
+     },
+     "title_week_c1": {
+      "drop_regular": 5.0,
+      "drop_title": 3.5,
+      "group_keep": 0.9090909090909091,
+      "lift_title": 2.0,
+      "order_seed": 259389731496222,
+      "tau": 1.2486943445048513
+     },
+     "title_week_c2": {
+      "drop_regular": 5.0,
+      "drop_title": 0.0,
+      "group_keep": 0.9090909090909091,
+      "lift_title": 3.0,
+      "order_seed": 259389731496222,
+      "passer": {
+       "const": 1.7945716185941338,
+       "per_kcp": 0.02850363809875787,
+       "per_place": -0.679621190226803,
+       "reach": 8,
+       "won": 2.0786411935238105
+      },
+      "tau": 1.3706586109164263
+     },
+     "title_week_c2_no_resume": {
+      "drop_regular": 5.0,
+      "drop_title": 0.0,
+      "group_keep": 0.9090909090909091,
+      "lift_title": 3.0,
+      "order_seed": 259389731496222,
+      "passer": {
+       "const": 1.7574536275516344,
+       "per_kcp": 0.0,
+       "per_place": -0.7120578327910363,
+       "reach": 8,
+       "won": 2.103473251397492
+      },
+      "tau": 1.3626696948414903
+     }
+    },
+    "paths_seed": 96009333670640,
+    "trained_on": [
+     2014,
+     2015,
+     2016,
+     2017,
+     2018,
+     2019,
+     2020,
+     2021,
+     2022,
+     2023
+    ]
+   },
+   "2025": {
+    "bubble": [
+     "cfbd-145",
+     "cfbd-194",
+     "cfbd-201",
+     "cfbd-238",
+     "cfbd-2390",
+     "cfbd-245",
+     "cfbd-251",
+     "cfbd-252",
+     "cfbd-254",
+     "cfbd-333",
+     "cfbd-87"
+    ],
+    "field": [
+     "cfbd-145",
+     "cfbd-194",
+     "cfbd-201",
+     "cfbd-2390",
+     "cfbd-245",
+     "cfbd-2483",
+     "cfbd-256",
+     "cfbd-2641",
+     "cfbd-2655",
+     "cfbd-333",
+     "cfbd-61",
+     "cfbd-84"
+    ],
+    "models": {
+     "baseline": {
+      "drop_regular": 5.0,
+      "drop_title": 5.0,
+      "order_seed": 25750523994182,
+      "tau": 1.3210635971085611
+     },
+     "title_week_c1": {
+      "drop_regular": 5.0,
+      "drop_title": 3.5,
+      "group_keep": 0.9166666666666666,
+      "lift_title": 2.0,
+      "order_seed": 25750523994182,
+      "tau": 1.2101661257231284
+     },
+     "title_week_c2": {
+      "drop_regular": 5.0,
+      "drop_title": 0.0,
+      "group_keep": 0.9166666666666666,
+      "lift_title": 3.0,
+      "order_seed": 25750523994182,
+      "passer": {
+       "const": 1.853023260232168,
+       "per_kcp": 0.034903696174113305,
+       "per_place": -0.7088698630727346,
+       "reach": 8,
+       "won": 2.1819532447456043
+      },
+      "tau": 1.3120925876908915
+     },
+     "title_week_c2_no_resume": {
+      "drop_regular": 5.0,
+      "drop_title": 0.0,
+      "group_keep": 0.9166666666666666,
+      "lift_title": 3.0,
+      "order_seed": 25750523994182,
+      "passer": {
+       "const": 1.8119768178106586,
+       "per_kcp": 0.0,
+       "per_place": -0.7484081850339888,
+       "reach": 8,
+       "won": 2.215627309652209
+      },
+      "tau": 1.3160149683347544
+     }
+    },
+    "paths_seed": 203879251038930,
+    "trained_on": [
+     2014,
+     2015,
+     2016,
+     2017,
+     2018,
+     2019,
+     2020,
+     2021,
+     2022,
+     2023,
+     2024
+    ]
+   }
+  }
+ },
+ "replay_reading": "replay.decisions is the promotion rule's arithmetic only. The model's form was chosen with the replayed seasons in view, so it is not a held-out test and nothing is promoted; the label governs. The _no_resume model is c2 without the open-points term; title_week_c1 is the first challenger on the same folds and draws. No past season's rules give the group a place by its highest-ranked team, so the group rule is not tested here.",
+ "resume": "open points (centipoints) at the reveal of the last weekly list, before title week",
+ "role": "candidate, not the headline",
+ "season": 2026,
+ "trained_on": [
+  2014,
+  2015,
+  2016,
+  2017,
+  2018,
+  2019,
+  2020,
+  2021,
+  2022,
+  2023,
+  2024,
+  2025
+ ],
+ "without_open_points": {
+  "drop_regular": 5.0,
+  "drop_title": 0.0,
+  "group_keep": 0.9230769230769231,
+  "lift_title": 2.0,
+  "name": "title_week_c2_no_resume",
+  "passer": {
+   "const": 1.690526157301494,
+   "per_kcp": 0.0,
+   "per_place": -0.7320460738018936,
+   "reach": 8,
+   "won": 2.040440299733082
+  },
+  "tau": 1.292885065177269
+ }
+}
