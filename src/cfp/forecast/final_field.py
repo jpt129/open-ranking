@@ -19,9 +19,10 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
 import numpy as np
+import numpy.typing as npt
 import polars as pl
 
-from cfp.forecast.simulator import Paths
+from cfp.forecast.simulator import Bools, Paths
 from cfp.open_ranking.ledger import build_ledgers
 from cfp.open_ranking.strength import INDEPENDENT, Params
 from cfp.rules.engine import Entry, RulesError, SeasonRules, select_field
@@ -34,6 +35,41 @@ class FieldError(ValueError):
 
 
 @dataclass(frozen=True)
+class Passer:
+    """Who passes a title-week loser: the chance that a team below it, which did not lose, finishes ahead.
+
+    chance = 1 / (1 + exp(-(const + per_place * places below + won * [it won that week]
+                              + per_kcp * (its open points - the loser's) / 1000))).
+    The loser moves down by the sum of those chances over the `reach` teams below it in the starting order.
+    """
+
+    const: float
+    per_place: float
+    won: float
+    per_kcp: float  # per thousand centipoints of open points, as of the starting list; 0 leaves them out
+    reach: int = 8
+
+
+def passer_drops(
+    passer: Passer, lost: Bools, won: Bools, resume: npt.NDArray[np.float64]
+) -> npt.NDArray[np.float64]:
+    """Places each team moves down on each path: (paths, teams), zero where the team did not lose.
+
+    `lost` and `won` are (paths, teams) in starting order; `resume` is open points in thousand centipoints.
+    """
+    n, size = lost.shape
+    out = np.zeros((n, size), dtype=np.float64)
+    for i in np.flatnonzero(lost.any(axis=0)):
+        total = np.zeros(n, dtype=np.float64)
+        for j in range(i + 1, min(i + passer.reach, size - 1) + 1):
+            z = passer.const + passer.per_place * (j - i) + passer.won * won[:, j]
+            z = z + passer.per_kcp * (resume[j] - resume[i])
+            total += np.where(lost[:, j], 0.0, 1.0 / (1.0 + np.exp(-z)))
+        out[:, i] = np.where(lost[:, i], total, 0.0)
+    return out
+
+
+@dataclass(frozen=True)
 class Model:
     name: str
     drop_regular: float  # places added per loss in a regular week
@@ -41,6 +77,7 @@ class Model:
     tau: float  # rank-noise temperature for the final list
     lift_title: float = 0.0  # places a title-week winner moves up (a labelled model; the baseline has none)
     group_keep: float = 0.0  # share of paths on which `Setup.group_teams` keep their order after results
+    passer: Passer | None = None  # a title-week loser's drop from the teams below it, added to `drop_title`
 
     def with_tau(self, tau: float) -> Model:
         return replace(self, tau=tau)
@@ -62,6 +99,7 @@ class Setup:
     title_week: frozenset[str]  # simulated game ids that fall in title week
     title_wins: Mapping[str, int] = field(default_factory=dict)  # real wins in title week (labelled models)
     group_teams: frozenset[str] = frozenset()  # teams whose mutual order `Model.group_keep` can hold
+    resume: Mapping[str, int] = field(default_factory=dict)  # open points (cp) as of the starting list
 
 
 @dataclass(frozen=True)
@@ -160,6 +198,31 @@ def run(
                 adjusted[lost, index[team]] += drop
                 if in_title_week and model.lift_title:
                     adjusted[~lost, index[team]] -= model.lift_title
+    if model.passer is not None:
+        lost_week = np.zeros((n, size), dtype=bool)
+        won_week = np.zeros((n, size), dtype=bool)
+        for team in setup.title_losses:
+            if team in index:
+                lost_week[:, index[team]] = True
+        for team in setup.title_wins:
+            if team in index:
+                won_week[:, index[team]] = True
+        for column, game_id in enumerate(paths.game_ids):
+            if game_id not in setup.title_week:
+                continue
+            home_won = paths.home_won[:, column]
+            for team, team_won in ((home_ids[column], home_won), (away_ids[column], ~home_won)):
+                if team in index:
+                    lost_week[:, index[team]] |= ~team_won
+                    won_week[:, index[team]] |= team_won
+        if model.passer.per_kcp:
+            reach = model.passer.reach
+            for k in np.flatnonzero(lost_week.any(axis=0)):
+                for team in teams[k : k + reach + 1]:
+                    if team not in setup.resume:
+                        raise FieldError(f"{team} has no open points, and the {model.name} model needs them")
+        points = np.array([setup.resume.get(team, 0) / 1000.0 for team in teams], dtype=np.float64)
+        adjusted += passer_drops(model.passer, lost_week, won_week, points)
     # place after the drops: by adjusted position, then starting order (a stable sort keeps that order)
     by_place = np.argsort(adjusted, axis=1, kind="stable")
     place = np.empty_like(by_place)

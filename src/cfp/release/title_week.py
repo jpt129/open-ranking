@@ -8,6 +8,7 @@ edition is never changed.
 
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -48,11 +49,16 @@ def proposal(
     leagues: Mapping[int, Mapping[str, str]],
     groups: Mapping[int, frozenset[str]],
     paths: int,
+    version: str = "c1",
 ) -> dict[str, Any]:
     """The model fitted on every season before `season`, and its held-out record against the baseline."""
     late = sorted(e.season for e in finals if e.season >= season)
     if late:
         raise ExperimentRefused(f"{late[0]} is not an earlier season than {season}")
+    if version == "c2":
+        return _proposal2(finals, season, champions, leagues, groups, paths)
+    if version != "c1":
+        raise ExperimentRefused(f"no title-week challenger is called {version}")
     found = title_week.fit(finals)
     record = title_week.group_record(finals, groups)
     model = title_week.make(finals, groups)
@@ -104,7 +110,66 @@ def proposal(
     }
 
 
+READING2 = (
+    "replay.decisions is the promotion rule's arithmetic only. The model's form was chosen with the "
+    "replayed seasons in view, so it is not a held-out test and nothing is promoted; the label governs. "
+    "The _no_resume model is c2 without the open-points term; title_week_c1 is the first challenger on "
+    "the same folds and draws. No past season's rules give the group a place by its highest-ranked team, "
+    "so the group rule is not tested here."
+)
+
+
+def _proposal2(
+    finals: Sequence[Example],
+    season: int,
+    champions: Mapping[int, Mapping[str, str]],
+    leagues: Mapping[int, Mapping[str, str]],
+    groups: Mapping[int, frozenset[str]],
+    paths: int,
+) -> dict[str, Any]:
+    model = title_week.make2(finals, groups)
+    bare = title_week.make2(finals, groups, resume=False)
+    record = title_week.group_record(finals, groups)
+
+    def models(train: Sequence[Example], _: Sequence[Example]) -> list[Model]:
+        return [
+            BASELINE.with_tau(title_week.fit(train).baseline_tau),
+            title_week.make2(train, groups),
+            title_week.make2(train, groups, resume=False),
+            title_week.make(train, groups),
+        ]
+
+    replay = replay_final(
+        finals, [], champions=champions, conference_of=leagues, paths=paths, make=models, groups=groups
+    )
+    return {
+        "model_version": title_week.NAME2,
+        "role": title_week.ROLE,
+        "label": title_week.LABEL2,
+        "season": season,
+        "trained_on": sorted(e.season for e in finals),
+        "issue": sorted({e.issue for e in finals}),
+        "model": _model(model),
+        "without_open_points": _model(bare),
+        "resume": "open points (centipoints) at the reveal of the last weekly list, before title week",
+        "group": {
+            "kept": record.kept,
+            "won": record.won,
+            "keep": record.keep,
+            "rule": "(kept + 1) / (won + 2) over group leaders that won in title week",
+        },
+        "replay": replay,
+        "replay_reading": READING2,
+    }
+
+
 def _model(model: Model) -> dict[str, Any]:
+    if model.passer is not None:
+        return _plain(model) | {"passer": dataclasses.asdict(model.passer)}
+    return _plain(model)
+
+
+def _plain(model: Model) -> dict[str, Any]:
     return {
         "name": model.name,
         "drop_regular": model.drop_regular,
@@ -139,6 +204,9 @@ def compare(
     conference_of: Mapping[str, str],
     title_wins: Mapping[str, int],
     model: Model,
+    *,
+    resume: Mapping[str, int] | None = None,
+    label: str = title_week.LABEL,
 ) -> dict[str, Any]:
     """Baseline and challenger on the edition's own paths. Refuses unless the baseline is reproduced."""
     section = doc.get("final_field") or {}
@@ -165,6 +233,7 @@ def compare(
         frozenset(g["game_id"] for g in forecast["games"] if g["title_week"]),
         dict(title_wins),
         group,
+        dict(resume or {}),
     )
     seeds = {"games": int(forecast["seeds"]["games"]), "order": int(forecast["seeds"]["order"])}
     simulated = simulate(listed, n, a=float(section["dependence_a"]), seed=seeds["games"])
@@ -193,9 +262,9 @@ def compare(
         "edition": {"edition_id": doc["edition_id"], "sha256": sha256},
         "cutoff_utc": doc["cutoff_utc"],
         "season": season,
-        "model_version": title_week.NAME,
+        "model_version": model.name,
         "role": title_week.ROLE,
-        "label": title_week.LABEL,
+        "label": label,
         "model": _model(model),
         "baseline": _model(BASELINE.with_tau(float(section["tau"]))),
         "baseline_reproduced": True,

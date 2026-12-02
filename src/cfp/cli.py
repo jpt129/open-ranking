@@ -131,6 +131,7 @@ def build_parser() -> argparse.ArgumentParser:
     tw.add_argument("--out", required=True, help="the experiment's folder, outside the store")
     tw.add_argument("--fit", action="store_true", help="fit on the seasons before --season and write once")
     tw.add_argument("--edition", help="a forecast edition to run the fitted challenger beside")
+    tw.add_argument("--version", choices=("c1", "c2"), default="c1", help="which title-week challenger")
     draw = forecast_kinds.add_parser("draw", help="write the season's tiebreak draw to the data directory")
     draw.add_argument("--season", type=int, required=True)
     check = forecast_kinds.add_parser(
@@ -531,7 +532,7 @@ def _forecast_title_week(args: argparse.Namespace) -> int:
 
     from cfp.common.timeutil import utc_now
     from cfp.forecast.baselines import wins_since
-    from cfp.forecast.final_field import Model
+    from cfp.forecast.final_field import Model, Passer
     from cfp.identity.build import load_groups
     from cfp.open_ranking.frozen import load_frozen
     from cfp.release import history
@@ -546,8 +547,8 @@ def _forecast_title_week(args: argparse.Namespace) -> int:
     if bool(args.fit) == bool(args.edition):
         print("refused: give --fit or --edition, one of them", file=sys.stderr)
         return 1
-    stem = out / f"title_week_{args.season}.c1"
-    file, side = stem.with_suffix(".c1.json"), stem.with_suffix(".c1.sha256")
+    file = out / f"title_week_{args.season}.{args.version}.json"
+    side = out / f"title_week_{args.season}.{args.version}.sha256"
     lake = Lake(args.lake)
     if args.fit:
         if file.exists():
@@ -578,6 +579,7 @@ def _forecast_title_week(args: argparse.Namespace) -> int:
                 leagues=leagues,
                 groups=groups,
                 paths=args.paths,
+                version=args.version,
             )
         except ValueError as error:
             print(f"refused: {error}", file=sys.stderr)
@@ -587,15 +589,19 @@ def _forecast_title_week(args: argparse.Namespace) -> int:
         out.mkdir(parents=True, exist_ok=True)
         file.write_bytes(body)
         side.write_text(hashlib.sha256(body).hexdigest() + "\n")
-        fit, group, m = document["fit"], document["group"], document["replay"]["models"]
+        group, m = document["group"], document["replay"]["models"]
         print(f"wrote {file}\nsha256 {hashlib.sha256(body).hexdigest()}")
         print(f"label: {document['label']}")
-        print(
-            f"fit on {document['trained_on'][0]}-{document['trained_on'][-1]}: title-week loss "
-            f"{fit['drop_title']:g} places, win {fit['lift_title']:g} up, tau {fit['tau']:.3f} "
-            f"(baseline tau {fit['baseline']['tau']:.3f}); log likelihood {fit['log_likelihood']:.1f} "
-            f"against {fit['baseline']['log_likelihood']:.1f}"
-        )
+        if args.version == "c1":
+            fit = document["fit"]
+            print(
+                f"fit on {document['trained_on'][0]}-{document['trained_on'][-1]}: title-week loss "
+                f"{fit['drop_title']:g} places, win {fit['lift_title']:g} up, tau {fit['tau']:.3f} "
+                f"(baseline tau {fit['baseline']['tau']:.3f}); log likelihood {fit['log_likelihood']:.1f} "
+                f"against {fit['baseline']['log_likelihood']:.1f}"
+            )
+        else:
+            print(f"fit on {document['trained_on'][0]}-{document['trained_on'][-1]}: {document['model']}")
         print(
             f"group leaders that won: {group['kept']} of {group['won']} kept the lead; "
             f"keep {group['keep']:.4f}"
@@ -651,6 +657,7 @@ def _forecast_title_week(args: argparse.Namespace) -> int:
     games = lake.as_of("games", cutoff, doc["mode"], season=args.season).frame
     wins = wins_since(games, teams, since=datetime.fromisoformat(anchor["since_utc"]))
     m = fitted["model"]
+    passer = Passer(**m["passer"]) if m.get("passer") else None
     model = Model(
         m["name"],
         m["drop_regular"],
@@ -658,9 +665,26 @@ def _forecast_title_week(args: argparse.Namespace) -> int:
         m["tau"],
         lift_title=m["lift_title"],
         group_keep=m["group_keep"],
+        passer=passer,
     )
+    resume: dict[str, int] = {}
+    if passer is not None and passer.per_kcp:
+        from cfp.forecast.observations import open_points_feature
+
+        lists = {
+            "title_games": load_title_games(data / "title_games.csv"),
+            "forfeits": load_forfeits(data / "forfeits.csv"),
+            "unplayed": load_unplayed(data / "unplayed_games.csv"),
+        }
+        since = datetime.fromisoformat(anchor["since_utc"])
+        view = lake.open_ranking_view(since, doc["mode"])
+        resume = dict(
+            open_points_feature(view, args.season, load_frozen(args.frozen, args.season), lists).points
+        )
     try:
-        result = runner.compare(doc, hashlib.sha256(raw).hexdigest(), league, wins, model)
+        result = runner.compare(
+            doc, hashlib.sha256(raw).hexdigest(), league, wins, model, resume=resume, label=fitted["label"]
+        )
     except runner.ExperimentRefused as error:
         print(f"refused: {error}", file=sys.stderr)
         return 1

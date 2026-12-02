@@ -6,6 +6,7 @@ only, and scored with the weekly rank score. Every sample seed is derived from a
 
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
@@ -264,6 +265,7 @@ def replay_final(
             frozenset(),
             dict(example.wins),
             (groups or {}).get(held, frozenset()),
+            dict(example.resume),
         )
         tag = f"{held}|{example.issue}|{paths}"  # no model name: every model sees the same draws
         drawn = simulate([], paths, a=0.0, seed=_label_seed(f"replay-final|paths|{tag}"))
@@ -291,15 +293,19 @@ def replay_final(
                         team in cohort,
                     )
                 )
-            fold[model.name] = {
-                "drop_regular": model.drop_regular,
-                "drop_title": model.drop_title,
-                "tau": model.tau,
-                "order_seed": result.order_seed,
-            } | (
-                {"lift_title": model.lift_title, "group_keep": model.group_keep}
-                if model.lift_title or model.group_keep
-                else {}
+            fold[model.name] = (
+                {
+                    "drop_regular": model.drop_regular,
+                    "drop_title": model.drop_title,
+                    "tau": model.tau,
+                    "order_seed": result.order_seed,
+                }
+                | (
+                    {"lift_title": model.lift_title, "group_keep": model.group_keep}
+                    if model.lift_title or model.group_keep
+                    else {}
+                )
+                | ({"passer": dataclasses.asdict(model.passer)} if model.passer is not None else {})
             )
         seasons[str(held)] = {
             "trained_on": list(train_seasons),

@@ -19,6 +19,7 @@ from cfp.common.draw import PHRASE, draw_positions
 from cfp.forecast.baselines import losses_since, wins_since
 from cfp.forecast.cutoffs import ISSUES
 from cfp.forecast.noise_params import Example, release_kind
+from cfp.forecast.observations import open_points_feature
 from cfp.forecast.pairings import conference_id as conference_key
 from cfp.ingest.cfp_releases import load_schedule
 from cfp.open_ranking.frozen import Frozen
@@ -97,9 +98,37 @@ def past_examples(
                         },
                         len(shows),
                         wins,
+                        _resume(lake, built.doc, season, params, lists, problems)
+                        if number == len(shows)
+                        else {},
                     )
                 )
     return out, problems
+
+
+def _resume(
+    lake: Lake,
+    doc: Mapping[str, Any],
+    season: int,
+    params: Frozen | None,
+    lists: Mapping[str, Any] | None,
+    problems: list[str],
+) -> dict[str, int]:
+    """Open points when the final list's starting order was set: at the reveal of the last weekly list.
+
+    For a labelled model that weighs the teams below a title-week loser. None if they cannot be built.
+    """
+    anchor = doc["forecasts"]["baseline2"]["anchor"]
+    if params is None or lists is None or anchor["kind"] != "cfp_release":
+        return {}
+    since = datetime.fromisoformat(anchor["since_utc"])
+    try:
+        return dict(
+            open_points_feature(lake.open_ranking_view(since, "replay"), season, params, lists).points
+        )
+    except Exception as error:  # the same faults an issue records instead of failing on
+        problems.append(f"{season} final {doc['issue']}: no open points at the last weekly list: {error}")
+        return {}
 
 
 def _wins(lake: Lake, doc: Mapping[str, Any], season: int) -> dict[str, int] | str:

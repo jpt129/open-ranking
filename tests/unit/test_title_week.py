@@ -3,8 +3,10 @@ the six-conference group's order held unless a result changes it. A labelled can
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
+import math
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -14,7 +16,7 @@ import pytest
 
 from cfp.forecast import title_week
 from cfp.forecast.baselines import losses_since, wins_since
-from cfp.forecast.final_field import BASELINE, Model, Setup, run
+from cfp.forecast.final_field import BASELINE, FieldError, Model, Passer, Setup, run
 from cfp.forecast.noise_params import Example
 from cfp.forecast.simulator import Game, simulate
 from cfp.rules.engine import Entry, load_rules
@@ -417,3 +419,158 @@ def test_the_command_fits_once_writes_only_under_out_and_needs_the_fit_to_run(
     file.write_text(file.read_text().replace("candidate", "headline"))
     assert cli.main([*head, "--out", str(out), "--edition", "scw-2020-r06-sun0200-e1"]) == 1
     assert "recorded hash" in capsys.readouterr().err
+
+
+# --- c2: a loser's drop is the teams below it that pass it ------------------------------------------------
+
+PASSER = Passer(const=1.7, per_place=-0.7, won=2.0, per_kcp=0.04)
+RESUME = {team: 30_000 - 900 * k for k, team in enumerate(TEAMS)}
+
+
+def test_a_loser_s_drop_is_the_sum_of_the_chances_that_each_team_below_passes_it() -> None:
+    lost = {"R09": 1, "R11": 1}
+    won = {"R10": 1}
+    drops = title_week.drops(TEAMS, lost, won, RESUME, PASSER)
+    assert set(drops) == {"R09", "R11"}
+    by_hand = 0.0
+    for gap, team in enumerate(TEAMS[9:17], start=1):  # the eight teams below the ninth
+        if team in lost:
+            continue  # a team that also lost passes nobody
+        z = 1.7 - 0.7 * gap + 2.0 * (team in won) + 0.04 * (RESUME[team] - RESUME["R09"]) / 1000
+        by_hand += 1 / (1 + math.exp(-z))
+    assert drops["R09"] == pytest.approx(by_hand)
+    assert 0.9 < drops["R09"] < 3.0  # about the places such a loser fell, nowhere near five
+    # a winner directly below makes the fall longer; a better resume below does too; no points, no term
+    assert title_week.drops(TEAMS, {"R09": 1}, {}, RESUME, PASSER)["R09"] < drops["R09"] + 1
+    strong = RESUME | {"R10": 40_000}
+    assert title_week.drops(TEAMS, lost, won, strong, PASSER)["R09"] > drops["R09"]
+    plain = dataclasses.replace(PASSER, per_kcp=0.0)
+    assert title_week.drops(TEAMS, lost, won, {}, plain)["R09"] == pytest.approx(
+        title_week.drops(TEAMS, lost, won, strong, plain)["R09"]
+    )
+    with pytest.raises(title_week.TitleWeekError, match="open points"):
+        title_week.drops(TEAMS, lost, won, {}, PASSER)
+
+
+def test_the_field_run_drops_a_loser_by_the_same_amount_on_every_path_it_loses() -> None:
+    paths = simulate(games(), N, a=0.0, seed=4)
+    model = Model("passer", 5.0, 0.0, 1e-3, passer=PASSER)  # almost no noise: the order is the adjusted order
+    seen = orders(model, paths, resume=RESUME)
+    for path, order in enumerate(seen[:300]):
+        lost, won = {}, {}
+        for game in games():
+            home_won = paths.home_won[path, paths.game_ids.index(game.game_id)]
+            won[game.home_id if home_won else game.away_id] = 1
+            lost[game.away_id if home_won else game.home_id] = 1
+        drops = title_week.drops(TEAMS, lost, won, RESUME, PASSER)
+        want = sorted(TEAMS, key=lambda t: (TEAMS.index(t) + 1 + drops.get(t, 0.0), TEAMS.index(t)))
+        assert order == want[:25]
+    with pytest.raises(FieldError, match="open points"):
+        orders(model, paths)  # no resume given
+
+
+def planted(resume: bool) -> list[Example]:
+    rng = np.random.default_rng(3)
+    past = []
+    truth = Passer(1.5, -0.8, 1.8, 0.05 if resume else 0.0)
+    for season in range(2014, 2026):
+        picked = rng.permutation(22)
+        lost = {TEAMS[int(k)]: 1 for k in picked[:5]}
+        won = {TEAMS[int(k)]: 1 for k in picked[5:10]}
+        points = {team: int(30_000 - 900 * k + rng.normal(0, 4000)) for k, team in enumerate(TEAMS)}
+        key = {team: float(k + 1) for k, team in enumerate(TEAMS)}
+        for k, team in enumerate(TEAMS[:25]):
+            if team not in lost:
+                continue
+            for gap in range(1, 9):
+                other = TEAMS[k + gap]
+                if other in lost:
+                    continue
+                z = truth.const + truth.per_place * gap + truth.won * (other in won)
+                z += truth.per_kcp * (points[other] - points[team]) / 1000
+                key[team] += float(rng.random() < 1 / (1 + math.exp(-z)))
+            key[team] += 0.5
+        actual = sorted(TEAMS, key=lambda t: (key[t], TEAMS.index(t)))[:25]
+        past.append(
+            Example(season, 6, "tminus60", "final", TEAMS, TEAMS, actual, TEAMS, lost, 6, won, points)
+        )
+    return past
+
+
+def test_the_passer_fit_finds_that_near_teams_and_winners_pass_a_loser() -> None:
+    fitted = title_week.fit_passer(planted(resume=True))
+    # a list can only place the loser after some number of teams, so the planted sizes are not recovered
+    # exactly; the directions are: nearer teams and winners pass more often, and so do better resumes
+    assert fitted.per_place < -0.3
+    assert fitted.won > 0.3
+    assert fitted.per_kcp > 0
+    assert fitted == title_week.fit_passer(planted(resume=True))  # no random start
+    bare = title_week.fit_passer(planted(resume=True), resume=False)
+    assert bare.per_kcp == 0.0
+    assert bare.per_place < -0.3
+    stripped = [dataclasses.replace(e, resume={}) for e in planted(resume=True)]
+    with pytest.raises(title_week.TitleWeekError, match="open points"):
+        title_week.fit_passer(stripped)
+    assert title_week.fit_passer(stripped, resume=False) == bare
+
+
+def test_c2_is_made_from_earlier_seasons_and_replayed_beside_the_baseline() -> None:
+    from cfp.scoring.replay import replay_final
+
+    past = planted(resume=True)
+    groups = {e.season: GROUP_TEAMS for e in past}
+    made = title_week.make2(past, groups)
+    assert made.name == title_week.NAME2
+    assert made.passer is not None
+    assert made.drop_title == 0.0
+    assert made.drop_regular == BASELINE.drop_regular
+    assert 0 < made.group_keep < 1
+    bare = title_week.make2(past, groups, resume=False)
+    assert bare.name == title_week.NAME2 + "_no_resume"
+    assert bare.passer is not None
+    assert bare.passer.per_kcp == 0.0
+    assert "not promoted" in title_week.LABEL2
+    assert "test not blind" in title_week.LABEL2
+
+    def models(finals: list[Example], weekly: list[Example]) -> list[Model]:
+        return [BASELINE.with_tau(title_week.fit(finals).baseline_tau), title_week.make2(finals, groups)]
+
+    past = past[:8]  # 2014-2021: the four-team rules need no champions
+    leagues = {e.season: dict.fromkeys(TEAMS, "sec") for e in past}
+    report = replay_final(  # type: ignore[arg-type]
+        past, [], champions={}, conference_of=leagues, paths=1000, make=models, groups=groups
+    )
+    fold = report["seasons"]["2021"]["models"][title_week.NAME2]
+    assert fold["passer"]["reach"] == 8
+    assert fold["drop_title"] == 0.0
+    assert report["models"][title_week.NAME2]["n"] == report["models"]["baseline"]["n"]
+
+
+def test_the_command_fits_c2_from_examples_that_carry_open_points(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from cfp import cli
+
+    past = [e for e in planted(resume=True) if e.season < 2022]
+    leagues = {e.season: dict.fromkeys(TEAMS, "sec") for e in past}
+    monkeypatch.setattr("cfp.release.history.past_examples", lambda *a, **k: (past, []))
+    monkeypatch.setattr("cfp.release.history.past_champions", lambda *a, **k: ({}, leagues, []))
+    monkeypatch.setattr("cfp.open_ranking.frozen.load_frozen", lambda *a, **k: None)
+    out = tmp_path / "experiments"
+    head = ["--lake", str(tmp_path / "lake"), "--data", "data", "forecast", "title-week", "--season", "2022"]
+    assert cli.main([*head, "--out", str(out), "--fit", "--version", "c2", "--paths", "300"]) == 0
+    written = json.loads((out / "title_week_2022.c2.json").read_bytes())
+    assert written["model_version"] == title_week.NAME2
+    assert written["label"] == title_week.LABEL2
+    assert written["model"]["passer"]["per_place"] < 0
+    assert written["model"]["drop_title"] == 0.0
+    assert written["without_open_points"]["passer"]["per_kcp"] == 0.0
+    assert set(written["replay"]["models"]) == {
+        "baseline",
+        title_week.NAME2,
+        title_week.NAME2 + "_no_resume",
+        title_week.NAME,
+    }
+    assert not (out / "title_week_2022.c1.json").exists()  # each version has its own file
+    assert cli.main([*head, "--out", str(out), "--fit", "--version", "c2"]) == 1
+    assert "written once" in capsys.readouterr().err
