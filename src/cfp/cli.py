@@ -636,6 +636,17 @@ def _forecast_title_week(args: argparse.Namespace) -> int:
         .select("team_id", "conference_id")
         .iter_rows()
     )
+    from cfp.forecast.pairings import conference_id
+    from cfp.rules.engine import load_rules
+
+    small = {
+        conference_id(name)
+        for (year, name), kind in load_groups(data / "conference_groups.csv").items()
+        if year == args.season and kind == "non_power"
+    }
+    if small != set(load_rules(args.season).group):
+        print("refused: the season's rules group is not the non_power list the fit counted", file=sys.stderr)
+        return 1
     anchor = doc["forecasts"]["baseline2"]["anchor"]
     games = lake.as_of("games", cutoff, doc["mode"], season=args.season).frame
     wins = wins_since(games, teams, since=datetime.fromisoformat(anchor["since_utc"]))

@@ -58,7 +58,11 @@ def proposal(
     model = title_week.make(finals, groups)
 
     def models(train: Sequence[Example], _: Sequence[Example]) -> list[Model]:
-        return [BASELINE.with_tau(title_week.fit(train).baseline_tau), title_week.make(train, groups)]
+        return [
+            BASELINE.with_tau(title_week.fit(train).baseline_tau),
+            title_week.make(train, groups),
+            *title_week.parts(train, groups),
+        ]
 
     replay = replay_final(
         finals, [], champions=champions, conference_of=leagues, paths=paths, make=models, groups=groups
@@ -91,6 +95,12 @@ def proposal(
             "rule": "(kept + 1) / (won + 2) over group leaders that won in title week",
         },
         "replay": replay,
+        "replay_reading": (
+            "replay.decisions is the promotion rule's arithmetic only. The model's form was chosen with "
+            "the replayed seasons in view, so it is not a held-out test and nothing is promoted; the label "
+            "governs. The *_only models are each change on its own. No past season's rules give the "
+            "group a place by its highest-ranked team, so the group rule is not tested here."
+        ),
     }
 
 
@@ -191,6 +201,7 @@ def compare(
         "baseline_reproduced": True,
         "paths": n,
         "seeds": seeds,
+        "group_draw": "numpy default_rng([order seed, 1]).random(paths) < group_keep",
         "group_teams": sorted(group),
         "title_wins": dict(sorted(title_wins.items())),
         "teams": [

@@ -25,9 +25,13 @@ from cfp.forecast.rank_noise import fit_temperature
 
 NAME: Final = "title_week_c1"
 ROLE: Final = "candidate, not the headline"
-LABEL: Final = (
-    "challenger, not promoted: built after the 2026 forecasts were seen, on evidence looked at afterwards; "
-    "test not blind; 2026 is one season, a pilot"
+LABEL: Final = (  # the forecasting referee's sentence of 2 Dec 2026, word for word
+    "challenger, not promoted: VT-14 cannot be said to be met (the rule's arithmetic passes on the "
+    "2017–2025 replay, field log loss 27.75 to 24.37 and bubble Brier 0.1054 to 0.0922, but the model's "  # noqa: RUF001
+    "form was chosen with those seasons, the 2026 forecasts and the 1 Dec list in view, three changes were "
+    "tested together and no interval is reported); the six-conference group rule rests on an in-sample 11 "
+    "of 11 and is not tested by the replay; test not blind; an unpublished experiment on a branch, 2026 is "
+    "one season, a pilot."
 )
 DROPS: Final = tuple(x / 2 for x in range(21))  # 0 to 10 places per title-week loss, in halves
 LIFTS: Final = tuple(x / 2 for x in range(9))  # 0 to 4 places per title-week win, in halves
@@ -76,12 +80,17 @@ def _finals(examples: Sequence[Example]) -> list[Example]:
     return found
 
 
-def fit(examples: Sequence[Example]) -> Fit:
-    """The grid values and temperature that make the final lists most likely; ties go to the smaller."""
+def fit(
+    examples: Sequence[Example], *, drops: Sequence[float] = DROPS, lifts: Sequence[float] = LIFTS
+) -> Fit:
+    """The grid values and temperature that make the final lists most likely; ties go to the smaller.
+
+    A one-value grid holds that setting fixed, which is how each change is tried on its own.
+    """
     finals = _finals(examples)
     best: tuple[float, float, float, float] | None = None
-    for drop in DROPS:
-        for lift in LIFTS:
+    for drop in drops:
+        for lift in lifts:
             got = fit_temperature([(order(e, drop, lift), e.actual) for e in finals])
             if best is None or got.log_likelihood > best[0] + 1e-9:
                 best = (got.log_likelihood, drop, lift, got.tau)
@@ -118,3 +127,19 @@ def make(train_finals: Sequence[Example], groups: Mapping[int, frozenset[str]]) 
     return Model(
         NAME, BASELINE.drop_regular, found.drop, found.tau, lift_title=found.lift, group_keep=record.keep
     )
+
+
+def parts(train_finals: Sequence[Example], groups: Mapping[int, frozenset[str]]) -> list[Model]:
+    """Each change on its own beside the baseline's drop and no lift (SC-06: tried one at a time)."""
+    five = (BASELINE.drop_title,)
+    drop = fit(train_finals, lifts=(0.0,))
+    lift = fit(train_finals, drops=five)
+    base = fit(train_finals, drops=five, lifts=(0.0,))
+    keep = group_record(train_finals, groups).keep
+    return [
+        Model(f"{NAME}_drop_only", BASELINE.drop_regular, drop.drop, drop.tau),
+        Model(
+            f"{NAME}_lift_only", BASELINE.drop_regular, BASELINE.drop_title, lift.tau, lift_title=lift.lift
+        ),
+        Model(f"{NAME}_group_only", BASELINE.drop_regular, BASELINE.drop_title, base.tau, group_keep=keep),
+    ]
