@@ -119,6 +119,18 @@ def build_parser() -> argparse.ArgumentParser:
     adopt.add_argument("--penalty", required=True, help="proposal file: the penalty per cutoff")
     adopt.add_argument("--rank-noise", required=True, help="proposal file: the refitted temperatures")
     adopt.add_argument("--calibration", help="proposal file: the maps; without it P(top 25) is raw")
+    tw = forecast_kinds.add_parser(
+        "title-week",
+        help="the title-week challenger: fit it once on earlier seasons, or run it beside an issued edition "
+        "(an experiment; writes only under --out)",
+    )
+    tw.add_argument("--season", type=int, required=True)
+    tw.add_argument("--first-season", type=int, default=2014)
+    tw.add_argument("--frozen", default="frozen", help="frozen-parameters directory (for open points)")
+    tw.add_argument("--paths", type=int, default=10_000)
+    tw.add_argument("--out", required=True, help="the experiment's folder, outside the store")
+    tw.add_argument("--fit", action="store_true", help="fit on the seasons before --season and write once")
+    tw.add_argument("--edition", help="a forecast edition to run the fitted challenger beside")
     draw = forecast_kinds.add_parser("draw", help="write the season's tiebreak draw to the data directory")
     draw.add_argument("--season", type=int, required=True)
     check = forecast_kinds.add_parser(
@@ -506,6 +518,162 @@ def _forecast_fit_noise(args: argparse.Namespace) -> int:
                 print(f"{baseline} {issue} {kind}: tau {fit['tau']:.3f} from {fit['releases']} releases")
     if path is not None:
         print(f"{path}: sha256 {digest}")
+    return 0
+
+
+def _forecast_title_week(args: argparse.Namespace) -> int:
+    """Fit the title-week challenger once, or run it beside an edition. Writes only under --out."""
+    import hashlib
+    import json
+    from datetime import datetime
+
+    import polars as pl
+
+    from cfp.common.timeutil import utc_now
+    from cfp.forecast.baselines import wins_since
+    from cfp.forecast.final_field import Model
+    from cfp.identity.build import load_groups
+    from cfp.open_ranking.frozen import load_frozen
+    from cfp.release import history
+    from cfp.release import title_week as runner
+    from cfp.snapshot.data import load_forfeits, load_title_games, load_unplayed
+    from cfp.store.lake import Lake
+
+    out, data = Path(args.out).resolve(), Path(args.data)
+    if any(part in ("lake", "frozen") for part in out.parts):
+        print("refused: --out must be outside the store and the frozen parameters", file=sys.stderr)
+        return 1
+    if bool(args.fit) == bool(args.edition):
+        print("refused: give --fit or --edition, one of them", file=sys.stderr)
+        return 1
+    stem = out / f"title_week_{args.season}.c1"
+    file, side = stem.with_suffix(".c1.json"), stem.with_suffix(".c1.sha256")
+    lake = Lake(args.lake)
+    if args.fit:
+        if file.exists():
+            print(f"refused: {file} exists; the fit is written once", file=sys.stderr)
+            return 1
+        now = utc_now()
+        lists = {
+            "title_games": load_title_games(data / "title_games.csv"),
+            "forfeits": load_forfeits(data / "forfeits.csv"),
+            "unplayed": load_unplayed(data / "unplayed_games.csv"),
+        }
+        seasons = list(range(args.first_season, args.season))
+        examples, problems = history.past_examples(
+            lake, data, seasons, now, frozen=load_frozen(args.frozen, args.season), lists=lists
+        )
+        champions, leagues, more = history.past_champions(lake, data, seasons, now)
+        if more:
+            print("refused: a title game could not be matched: " + "; ".join(more), file=sys.stderr)
+            return 1
+        # the cutoff an hour before the reveal sees every title-week result; 2 a.m. Sunday can miss one
+        finals = [e for e in examples if e.kind == "final" and e.issue == "tminus60"]
+        groups = runner.past_groups(load_groups(data / "conference_groups.csv"), leagues)
+        try:
+            document = runner.proposal(
+                finals,
+                season=args.season,
+                champions=champions,
+                leagues=leagues,
+                groups=groups,
+                paths=args.paths,
+            )
+        except ValueError as error:
+            print(f"refused: {error}", file=sys.stderr)
+            return 1
+        document |= {"as_of_utc": now.isoformat(), "code_hash": _code_hash(), "problems": problems}
+        body = (json.dumps(document, indent=1, sort_keys=True) + "\n").encode()
+        out.mkdir(parents=True, exist_ok=True)
+        file.write_bytes(body)
+        side.write_text(hashlib.sha256(body).hexdigest() + "\n")
+        fit, group, m = document["fit"], document["group"], document["replay"]["models"]
+        print(f"wrote {file}\nsha256 {hashlib.sha256(body).hexdigest()}")
+        print(f"label: {document['label']}")
+        print(
+            f"fit on {document['trained_on'][0]}-{document['trained_on'][-1]}: title-week loss "
+            f"{fit['drop_title']:g} places, win {fit['lift_title']:g} up, tau {fit['tau']:.3f} "
+            f"(baseline tau {fit['baseline']['tau']:.3f}); log likelihood {fit['log_likelihood']:.1f} "
+            f"against {fit['baseline']['log_likelihood']:.1f}"
+        )
+        print(
+            f"group leaders that won: {group['kept']} of {group['won']} kept the lead; "
+            f"keep {group['keep']:.4f}"
+        )
+        for name, got in m.items():
+            bubble = "none" if got["bubble_brier"] is None else f"{got['bubble_brier']:.4f}"
+            print(
+                f"held out {document['replay']['held_out'][0]}-{document['replay']['held_out'][-1]} {name}: "
+                f"field log loss {got['log_loss_sum']:.2f} over {got['n']}, bubble Brier {bubble}"
+            )
+        for name, ruling in document["replay"]["decisions"].items():
+            print(f"rule for {name}: promote {ruling['promote']} ({ruling['reason']}). A person rules.")
+        return 0
+    if not file.is_file() or not side.is_file():
+        print(f"refused: no fitted challenger at {file}; run with --fit first", file=sys.stderr)
+        return 1
+    body = file.read_bytes()
+    if side.read_text().split()[0] != hashlib.sha256(body).hexdigest():
+        print(f"refused: {file} does not match its recorded hash", file=sys.stderr)
+        return 1
+    fitted = json.loads(body)
+    if fitted["season"] != args.season:
+        print(f"refused: {file} was fitted for {fitted['season']}", file=sys.stderr)
+        return 1
+    source = Path(args.lake) / "editions" / args.edition / "edition.json"
+    if not source.is_file():
+        print(f"refused: no edition {args.edition} in the store", file=sys.stderr)
+        return 1
+    raw = source.read_bytes()
+    doc = json.loads(raw)
+    cutoff = datetime.fromisoformat(doc["cutoff_utc"])
+    rows = doc["forecasts"]["baseline2"]["rows"]
+    teams = [row["team_id"] for row in rows]
+    membership = lake.as_of("membership", cutoff, doc["mode"], season=args.season).frame
+    league = dict(
+        membership.filter(pl.col("team_id").is_in(teams))
+        .sort("valid_from")
+        .select("team_id", "conference_id")
+        .iter_rows()
+    )
+    anchor = doc["forecasts"]["baseline2"]["anchor"]
+    games = lake.as_of("games", cutoff, doc["mode"], season=args.season).frame
+    wins = wins_since(games, teams, since=datetime.fromisoformat(anchor["since_utc"]))
+    m = fitted["model"]
+    model = Model(
+        m["name"],
+        m["drop_regular"],
+        m["drop_title"],
+        m["tau"],
+        lift_title=m["lift_title"],
+        group_keep=m["group_keep"],
+    )
+    try:
+        result = runner.compare(doc, hashlib.sha256(raw).hexdigest(), league, wins, model)
+    except runner.ExperimentRefused as error:
+        print(f"refused: {error}", file=sys.stderr)
+        return 1
+    result |= {
+        "fitted": {"file": file.name, "sha256": hashlib.sha256(body).hexdigest()},
+        "edition_dry_run": bool(doc.get("dry_run")),
+        "run_utc": utc_now().isoformat(),
+        "code_hash": _code_hash(),
+    }
+    target = out / f"{args.edition}.{fitted['model_version']}.json"
+    if target.exists():
+        print(f"refused: {target} exists; a run is written once", file=sys.stderr)
+        return 1
+    target.write_text(json.dumps(result, indent=1, sort_keys=True) + "\n")
+    print(f"wrote {target}\nlabel: {result['label']}\nbaseline reproduced on {result['paths']} paths")
+    print(f"{'team':<18}{'baseline':>9}{'challenger':>11}   if win / if lose (challenger)")
+    for row in sorted(result["teams"], key=lambda r: -r["challenger"]["field_paths"]):
+        b, c = row["baseline"], row["challenger"]
+        if max(b["field_paths"], c["field_paths"]) < result["paths"] // 200:
+            continue
+        cond = ""
+        if "win_paths" in c and c["win_paths"] and c["lose_paths"]:
+            cond = f"   {c['field_if_win'] / c['win_paths']:.0%} / {c['field_if_lose'] / c['lose_paths']:.0%}"
+        print(f"{row['name']:<18}{b['p_field']:>9.1%}{c['p_field']:>11.1%}{cond}")
     return 0
 
 
@@ -1845,6 +2013,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _forecast_adopt_weekly_model(args)
     elif args.command == "forecast" and args.kind == "draw":
         return _forecast_draw(args)
+    elif args.command == "forecast" and args.kind == "title-week":
+        return _forecast_title_week(args)
     elif args.command == "forecast" and args.kind == "pairings":
         return _forecast_pairings(args)
     elif args.command == "forecast" and args.kind == "due":

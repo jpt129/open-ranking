@@ -1,0 +1,419 @@
+"""Title-week challenger (FF-04, VT-10, VT-14): a fitted drop for a title-week loss, a lift for a win, and
+the six-conference group's order held unless a result changes it. A labelled candidate beside the baseline."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+
+import numpy as np
+import polars as pl
+import pytest
+
+from cfp.forecast import title_week
+from cfp.forecast.baselines import losses_since, wins_since
+from cfp.forecast.final_field import BASELINE, Model, Setup, run
+from cfp.forecast.noise_params import Example
+from cfp.forecast.simulator import Game, simulate
+from cfp.rules.engine import Entry, load_rules
+
+N = 1500
+TEAMS = [f"R{k:02d}" for k in range(1, 41)]
+POWER = {"sec": ("R01", "R06"), "big-ten": ("R02", "R09"), "big-12": ("R03", "R14"), "acc": ("R05", "R16")}
+GROUP = {"sun-belt": ("R20", "R24"), "mid-american": ("R21", "R26")}
+GROUP_TEAMS = frozenset({"R20", "R21", "R23", "R24", "R26"})
+
+
+def league() -> dict[str, str]:
+    out = {team: "sec" for team in TEAMS}
+    out["R04"] = "fbs-independents"
+    out["R23"] = "mountain-west"
+    for conference, pair in (POWER | GROUP).items():
+        for team in pair:
+            out[team] = conference
+    return out
+
+
+def games() -> list[Game]:
+    return [Game(f"title-{c}", home, away, 0.6) for c, (home, away) in (POWER | GROUP).items()]
+
+
+def setup(**over: object) -> Setup:
+    base: dict[str, object] = {
+        "season": 2026,
+        "initial": TEAMS,
+        "conference_of": league(),
+        "eligible": {},
+        "regular_losses": {},
+        "title_losses": {},
+        "champions": {},
+        "title_games": {f"title-{c}": c for c in (POWER | GROUP)},
+        "title_week": frozenset(f"title-{c}" for c in (POWER | GROUP)),
+    }
+    return Setup(**(base | over))  # type: ignore[arg-type]
+
+
+def orders(model: Model, paths: object, **over: object) -> list[list[str]]:
+    """Every path's full order, read from the bracket handed to `check`."""
+    seen: list[list[str]] = []
+
+    def keep(entries: object) -> None:
+        rows: list[Entry] = list(entries)  # type: ignore[call-overload]
+        ranked = sorted((e for e in rows if e.rank is not None), key=lambda e: e.rank or 0)
+        seen.append([e.team_id for e in ranked])
+
+    run(setup(**over), paths, load_rules(2026), model, seed=11, check=keep)  # type: ignore[arg-type]
+    return seen
+
+
+def frame(rows: list[tuple[str, str, str, int, int, str]]) -> pl.DataFrame:
+    return pl.DataFrame(
+        {
+            "game_id": [r[0] for r in rows],
+            "home_id": [r[1] for r in rows],
+            "away_id": [r[2] for r in rows],
+            "home_pts": [r[3] for r in rows],
+            "away_pts": [r[4] for r in rows],
+            "status": ["final"] * len(rows),
+            "week": [15] * len(rows),
+            "start_utc": [datetime.fromisoformat(r[5]).replace(tzinfo=UTC) for r in rows],
+        }
+    )
+
+
+def test_wins_are_counted_over_the_same_games_as_losses() -> None:
+    played = frame(
+        [
+            ("g1", "A", "B", 30, 20, "2026-12-05T20:00:00"),
+            ("g2", "C", "A", 10, 17, "2026-12-06T01:00:00"),
+            ("g3", "A", "D", 7, 3, "2026-11-28T20:00:00"),  # final before the list was revealed: not counted
+            ("g4", "X", "Y", 7, 3, "2026-12-05T20:00:00"),  # neither team is in the field
+        ]
+    )
+    since = datetime(2026, 12, 2, 0, 0, tzinfo=UTC)
+    assert wins_since(played, ["A", "B", "C", "D"], since=since) == {"A": 2}
+    assert losses_since(played, ["A", "B", "C", "D"], since=since) == {"B": 1, "C": 1}
+
+
+def test_a_model_with_no_lift_and_no_group_rule_is_the_baseline_draw_for_draw() -> None:
+    paths = simulate(games(), N, a=0.0, seed=4)
+    base = BASELINE.with_tau(1.3)
+    same = Model("same", 5.0, 5.0, 1.3, lift_title=0.0, group_keep=0.0)
+    assert orders(base, paths) == orders(same, paths, group_teams=GROUP_TEAMS, title_wins={"R20": 1})
+
+
+def test_a_title_week_winner_moves_up_and_a_loser_moves_down_by_the_fitted_amounts() -> None:
+    paths = simulate(games(), N, a=0.0, seed=4)
+    still = Model("still", 5.0, 3.0, 1e-3, lift_title=2.0)  # almost no noise: the order is the adjusted order
+    column = paths.game_ids.index("title-big-12")
+    for order, home_won in zip(orders(still, paths), paths.home_won[:, column], strict=True):
+        winner, loser = ("R03", "R14") if home_won else ("R14", "R03")
+        place = {team: k for k, team in enumerate(order[:25], start=1)}
+        if winner == "R14":
+            assert place["R14"] < place["R13"]  # 14 - 2 = 12, ahead of the idle team that started 13th
+            assert place["R03"] > place["R04"]  # 3 + 3 = 6 at best, behind the idle team that started 4th
+        else:
+            assert place[winner] <= 3
+            assert place[loser] > place["R15"]
+    # a result already on the books moves a team the same way
+    booked = orders(still, paths, title_wins={"R19": 1}, title_losses={"R08": 1})
+    for order in booked[:50]:
+        assert order.index("R19") < order.index("R18")
+        assert order.index("R08") > order.index("R10")
+
+
+def test_the_group_order_is_held_on_every_path_at_one_and_other_teams_do_not_move() -> None:
+    paths = simulate(games(), N, a=0.0, seed=4)
+    loose = Model("loose", 5.0, 5.0, 2.5)
+    held = Model("held", 5.0, 5.0, 2.5, group_keep=1.0)
+    free = orders(loose, paths, group_teams=GROUP_TEAMS)
+    kept = orders(held, paths, group_teams=GROUP_TEAMS)
+    swaps = 0
+    for path, (a, b) in enumerate(zip(free, kept, strict=True)):
+        if len(a) != len(b):  # a ranked-plus-extra list always covers the same teams
+            raise AssertionError("the two runs ranked different teams")
+        assert [t if t not in GROUP_TEAMS else "-" for t in a] == [
+            t if t not in GROUP_TEAMS else "-" for t in b
+        ]
+        lost = set()
+        for conference, (home, away) in GROUP.items():
+            won = paths.home_won[path, paths.game_ids.index(f"title-{conference}")]
+            lost.add(away if won else home)
+        want = sorted(
+            GROUP_TEAMS, key=lambda t: (TEAMS.index(t) + 1 + (5 if t in lost else 0), TEAMS.index(t))
+        )
+        got = [t for t in b if t in GROUP_TEAMS]
+        assert got == [t for t in want if t in got]
+        swaps += [t for t in a if t in GROUP_TEAMS] != got
+    assert swaps > N // 10  # without the rule the noise reorders the group often
+    # in between: held on a share of the paths, from the same recorded seed each time
+    part = Model("part", 5.0, 5.0, 2.5, group_keep=0.6)
+    mixed = orders(part, paths, group_teams=GROUP_TEAMS)
+    assert mixed == orders(part, paths, group_teams=GROUP_TEAMS)
+    share = sum(m == k for m, k in zip(mixed, kept, strict=True)) / N
+    assert 0.6 < share < 1.0
+    with pytest.raises(ValueError, match="between 0 and 1"):
+        orders(Model("bad", 5.0, 5.0, 2.5, group_keep=1.5), paths, group_teams=GROUP_TEAMS)
+
+
+def example(season: int, actual: list[str], losses: dict[str, int], wins: dict[str, int]) -> Example:
+    return Example(season, 6, "tminus60", "final", TEAMS, TEAMS, actual, TEAMS, losses, 6, wins)
+
+
+def test_the_fit_recovers_a_drop_and_a_lift_planted_in_past_final_lists() -> None:
+    rng = np.random.default_rng(7)
+    past = []
+    for season in range(2014, 2026):
+        picked = rng.permutation(24)
+        lost = {TEAMS[int(k)]: 1 for k in picked[:4]}
+        won = {TEAMS[int(k)]: 1 for k in picked[4:8]}
+        key = [
+            k + 1 + 3.5 * lost.get(t, 0) - 1.5 * won.get(t, 0) + rng.normal(0, 0.2)
+            for k, t in enumerate(TEAMS)
+        ]
+        actual = [TEAMS[int(k)] for k in np.argsort(key, kind="stable")[:25]]
+        past.append(example(season, actual, lost, won))
+    fit = title_week.fit(past)  # half places, so no planted position ties with an idle team's
+    assert (fit.drop, fit.lift) == (3.5, 1.5)
+    assert fit.log_likelihood > fit.baseline_log_likelihood
+    assert fit.seasons == list(range(2014, 2026))
+    assert fit.tau < fit.baseline_tau
+    with pytest.raises(title_week.TitleWeekError, match="final"):
+        title_week.fit([Example(2014, 2, "tminus60", "weekly", TEAMS, TEAMS, TEAMS[:25], TEAMS, {}, 6)])
+
+
+def test_the_group_record_counts_leaders_that_won_and_whether_they_kept_the_lead() -> None:
+    groups = {
+        2020: frozenset({"R10", "R20", "R23"}),
+        2021: frozenset({"R10", "R20"}),
+        2022: frozenset({"R26", "R27"}),
+    }
+    kept = example(2020, TEAMS[:25], {}, {"R10": 1})  # leader won and is still the first of its group
+    passed = example(2021, [*TEAMS[:9], "R20", *TEAMS[10:19], "R10", *TEAMS[20:25]], {}, {"R10": 1})
+    lost = example(2021, TEAMS[:25], {"R10": 1}, {})  # a leader that lost is not part of the count
+    unseen = example(2022, TEAMS[:25], {}, {"R26": 1})  # neither group team is in the list: nothing observed
+    record = title_week.group_record([kept, dataclass_replace(passed, season=2021)], groups)
+    assert (record.kept, record.won, record.keep) == (1, 2, 2 / 4)  # (kept + 1) / (won + 2)
+    assert title_week.group_record([lost, unseen], groups).won == 0
+    assert title_week.group_record([], groups).keep == 0.5
+
+
+def dataclass_replace(e: Example, **over: object) -> Example:
+    import dataclasses
+
+    return dataclasses.replace(e, **over)  # type: ignore[arg-type]
+
+
+def test_the_model_is_made_from_earlier_seasons_only_and_carries_its_label() -> None:
+    past = [example(season, TEAMS[:25], {}, {}) for season in range(2014, 2020)]
+    made = title_week.make(past, {s: GROUP_TEAMS for s in range(2014, 2020)})
+    assert made.name == title_week.NAME
+    assert made.drop_regular == BASELINE.drop_regular
+    assert 0.0 < made.group_keep < 1.0
+    assert made.tau > 0
+    assert "not promoted" in title_week.LABEL
+    assert "test not blind" in title_week.LABEL
+
+
+def test_the_replay_scores_it_beside_the_baseline_on_earlier_seasons_only() -> None:
+    """Six Selection Days in a field of four: No. 1 loses its title game and finishes third; No. 5 wins and
+    finishes fourth. The baseline drops the loser to sixth and leaves the winner fifth."""
+    from cfp.scoring.replay import replay_final
+
+    teams = [f"T{k:02d}" for k in range(1, 51)]
+    past = []
+    for season in range(2014, 2020):
+        actual = [teams[1], teams[2], teams[0], teams[4], teams[3], *teams[5:25]]
+        j = 8 + season % 10
+        actual[j], actual[j + 1] = actual[j + 1], actual[j]
+        past.append(
+            Example(
+                season, 6, "tminus60", "final", teams, teams, actual, teams, {teams[0]: 1}, 6, {teams[4]: 1}
+            )
+        )
+    leagues = {season: dict.fromkeys(teams, "sec") for season in range(2014, 2020)}
+    groups = {season: frozenset(teams[20:24]) for season in range(2014, 2020)}
+    seen: list[list[int]] = []
+
+    def models(finals: list[Example], weekly: list[Example]) -> list[Model]:  # type: ignore[override]
+        seen.append(sorted(e.season for e in finals))
+        return [BASELINE.with_tau(title_week.fit(finals).baseline_tau), title_week.make(finals, groups)]
+
+    report = replay_final(
+        past, [], champions={}, conference_of=leagues, paths=2000, make=models, groups=groups
+    )  # type: ignore[arg-type]
+    assert seen == [[2014, 2015, 2016], [2014, 2015, 2016, 2017], [2014, 2015, 2016, 2017, 2018]]
+    fold = report["seasons"]["2019"]["models"][title_week.NAME]
+    assert (fold["drop_title"], fold["lift_title"]) == (
+        2.5,
+        1.5,
+    )  # the smallest change that fits: 3.5 and 3.5
+    assert 0 < fold["group_keep"] < 1
+    assert "lift_title" not in report["seasons"]["2019"]["models"]["baseline"]
+    base, mine = report["models"]["baseline"], report["models"][title_week.NAME]
+    assert base["n"] == mine["n"]
+    assert mine["log_loss_sum"] < base["log_loss_sum"]
+    assert report["decisions"][title_week.NAME]["seasons"] == 3
+
+
+def edition_doc(result: object, paths: object, **over: object) -> dict[str, object]:
+    """A forecast edition's field section, as an issue writes it, from a baseline run on the test league."""
+    from cfp.forecast.final_field import Result
+    from cfp.forecast.simulator import Paths
+
+    assert isinstance(result, Result)
+    assert isinstance(paths, Paths)
+    rows = [
+        {"team_id": t, "name": t, "initial": k, "losses": 0, "cfp_eligible": True}
+        for k, t in enumerate(TEAMS, 1)
+    ]
+    shown = []
+    for team in TEAMS:
+        cond = result.conditionals.get(team)
+        if not result.field.get(team) and cond is None:
+            continue
+        row: dict[str, object] = {"team_id": team, "name": team, "field_paths": result.field.get(team, 0)}
+        if cond is not None:
+            row["next_game"] = {
+                "game_id": cond.game_id,
+                "win_paths": cond.win_paths,
+                "lose_paths": cond.lose_paths,
+                "field_if_win": cond.field_if_win,
+                "field_if_lose": cond.field_if_lose,
+            }
+        shown.append(row)
+    listed = [
+        {
+            "game_id": g.game_id,
+            "home_id": g.home_id,
+            "away_id": g.away_id,
+            "p_home": g.p_home,
+            "title_for": g.game_id.removeprefix("title-"),
+            "title_week": True,
+        }
+        for g in games()
+    ]
+    doc: dict[str, object] = {
+        "edition_id": "scw-2026-r06-sun0200-e1",
+        "season": 2026,
+        "cutoff_utc": "2026-12-06T07:00:00+00:00",
+        "forecasts": {
+            "baseline2": {
+                "rows": rows,
+                "anchor": {
+                    "kind": "cfp_release",
+                    "release_id": "cfp-2026-05",
+                    "since_utc": "2026-12-02T00:00:00+00:00",
+                },
+            }
+        },
+        "final_field": {
+            "kind": "final",
+            "tau": 1.3,
+            "paths": N,
+            "dependence_a": 0.0,
+            "model": "baseline",
+            "forecast": {
+                "games": listed,
+                "teams": shown,
+                "champions_decided": {},
+                "seeds": {"games": paths.seed, "order": result.order_seed},
+            },
+        },
+    }
+    return doc | over
+
+
+def test_an_edition_s_paths_are_rebuilt_and_the_challenger_runs_on_the_same_draws() -> None:
+    from cfp.release import title_week as runner
+
+    paths = simulate(games(), N, a=0.0, seed=4)
+    base = run(setup(), paths, load_rules(2026), BASELINE.with_tau(1.3), seed=11)
+    doc = edition_doc(base, paths)
+    model = Model(title_week.NAME, 5.0, 3.5, 1.2, lift_title=2.0, group_keep=0.9)
+    got = runner.compare(doc, "abc123", league(), {}, model)
+    assert got["edition"] == {"edition_id": "scw-2026-r06-sun0200-e1", "sha256": "abc123"}
+    assert got["baseline_reproduced"] is True
+    assert got["label"] == title_week.LABEL
+    assert got["seeds"] == {"games": 4, "order": 11}
+    assert got["paths"] == N
+    again = run(setup(group_teams=GROUP_TEAMS), paths, load_rules(2026), model, seed=11)
+    by_team = {row["team_id"]: row for row in got["teams"]}
+    for team in ("R01", "R09", "R14", "R20", "R24"):
+        row = by_team[team]
+        assert row["baseline"]["field_paths"] == base.field.get(team, 0)
+        assert row["challenger"]["field_paths"] == again.field.get(team, 0)
+    cond = by_team["R14"]["challenger"]
+    assert cond["field_if_win"] == again.conditionals["R14"].field_if_win
+    assert sum(row["challenger"]["field_paths"] for row in got["teams"]) == 12 * N
+    assert got["model"]["group_keep"] == 0.9
+    assert sorted(got["group_teams"]) == sorted(GROUP_TEAMS)
+    # an edition whose published counts the rebuilt paths do not give is refused, not explained away
+    doc["final_field"]["forecast"]["teams"][0]["field_paths"] += 1  # type: ignore[index]
+    with pytest.raises(runner.ExperimentRefused, match="does not reproduce"):
+        runner.compare(doc, "abc123", league(), {}, model)
+    early = edition_doc(base, paths)
+    early["final_field"]["kind"] = "final_two_back"  # type: ignore[index]
+    with pytest.raises(runner.ExperimentRefused, match="final list"):
+        runner.compare(early, "abc123", league(), {}, model)
+
+
+def test_past_groups_are_the_non_power_conferences_of_each_season() -> None:
+    from cfp.release import title_week as runner
+
+    kinds = {
+        (2023, "Pac-12"): "power",
+        (2023, "Sun Belt"): "non_power",
+        (2025, "Pac-12"): "non_power",
+        (2025, "Sun Belt"): "non_power",
+        (2025, "SEC"): "power",
+    }
+    leagues = {2023: {"a": "pac-12", "b": "sun-belt"}, 2025: {"a": "pac-12", "b": "sun-belt", "c": "sec"}}
+    assert runner.past_groups(kinds, leagues) == {2023: frozenset({"b"}), 2025: frozenset({"a", "b"})}
+
+
+def test_the_command_fits_once_writes_only_under_out_and_needs_the_fit_to_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from cfp import cli
+
+    teams = [f"T{k:02d}" for k in range(1, 51)]
+    past = [
+        Example(s, 6, issue, "final", teams, teams, teams[:25], teams, {teams[0]: 1}, 6, {teams[4]: 1})
+        for s in range(2014, 2020)
+        for issue in ("sun0200", "tminus60")
+    ]
+    leagues = {season: dict.fromkeys(teams, "sec") for season in range(2014, 2020)}
+    monkeypatch.setattr("cfp.release.history.past_examples", lambda *a, **k: (past, ["a note"]))
+    monkeypatch.setattr("cfp.release.history.past_champions", lambda *a, **k: ({}, leagues, []))
+    monkeypatch.setattr("cfp.open_ranking.frozen.load_frozen", lambda *a, **k: None)
+    out = tmp_path / "experiments"
+    head = ["--lake", str(tmp_path / "lake"), "--data", "data", "forecast", "title-week", "--season", "2020"]
+    assert cli.main([*head, "--out", str(tmp_path / "lake" / "x"), "--fit"]) == 1  # never inside the store
+    assert cli.main([*head, "--out", str(out)]) == 1  # --fit or --edition
+    assert cli.main([*head, "--out", str(out), "--edition", "scw-2020-r06-sun0200-e1"]) == 1  # no fit yet
+    assert not out.exists()
+    assert cli.main([*head, "--out", str(out), "--fit", "--paths", "300"]) == 0
+    file = out / "title_week_2020.c1.json"
+    written = json.loads(file.read_bytes())
+    assert (out / "title_week_2020.c1.sha256").read_text().split()[0] == hashlib.sha256(
+        file.read_bytes()
+    ).hexdigest()
+    assert written["label"] == title_week.LABEL
+    assert written["trained_on"] == list(range(2014, 2020))
+    assert written["issue"] == ["tminus60"]
+    assert written["problems"] == ["a note"]
+    assert written["replay"]["held_out"] == [2017, 2018, 2019]
+    assert sorted(p.name for p in tmp_path.rglob("*") if p.is_file()) == [
+        "title_week_2020.c1.json",
+        "title_week_2020.c1.sha256",
+    ]
+    assert cli.main([*head, "--out", str(out), "--fit"]) == 1  # written once
+    assert "written once" in capsys.readouterr().err
+    assert cli.main([*head, "--out", str(out), "--edition", "scw-2020-r06-sun0200-e1"]) == 1
+    assert "no edition" in capsys.readouterr().err
+    file.write_text(file.read_text().replace("candidate", "headline"))
+    assert cli.main([*head, "--out", str(out), "--edition", "scw-2020-r06-sun0200-e1"]) == 1
+    assert "recorded hash" in capsys.readouterr().err

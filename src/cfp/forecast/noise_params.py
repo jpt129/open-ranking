@@ -40,6 +40,7 @@ class Example:
     initial: Sequence[str] = ()  # Baseline 2's starting order, before losses
     losses: Mapping[str, int] = field(default_factory=dict)  # losses since that order was set
     of: int = 0  # releases in the season
+    wins: Mapping[str, int] = field(default_factory=dict)  # wins over the same games; no baseline reads it
 
 
 def release_kind(release_no: int, of: int) -> str:

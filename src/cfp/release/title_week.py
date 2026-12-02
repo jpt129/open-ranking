@@ -1,0 +1,206 @@
+"""The title-week challenger as an experiment beside an issued edition (FF-04, VT-10, VT-14). Report only.
+
+An edition's field forecast records its games, their probabilities and both seeds. The simulated paths are
+rebuilt from those, the baseline is run again and must give the edition's own published counts, and the
+challenger is then run on the same paths and the same order draws. Nothing is written to the store, and an
+edition is never changed.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+from cfp.forecast import title_week
+from cfp.forecast.final_field import BASELINE, FieldError, Model, Result, Setup, run
+from cfp.forecast.noise_params import Example
+from cfp.forecast.pairings import conference_id
+from cfp.forecast.rank_noise import published_probability
+from cfp.forecast.simulator import Game, simulate
+from cfp.rules.engine import load_rules
+from cfp.scoring.replay import replay_final
+
+
+class ExperimentRefused(ValueError):
+    """The experiment cannot be run on this edition."""
+
+
+def past_groups(
+    kinds: Mapping[tuple[int, str], str], leagues: Mapping[int, Mapping[str, str]]
+) -> dict[int, frozenset[str]]:
+    """By season, the teams of the conferences the hand-kept list marks non_power."""
+    out: dict[int, frozenset[str]] = {}
+    for season, members in leagues.items():
+        small = {
+            conference_id(name)
+            for (year, name), kind in kinds.items()
+            if year == season and kind == "non_power"
+        }
+        out[season] = frozenset(team for team, conference in members.items() if conference in small)
+    return out
+
+
+def proposal(
+    finals: Sequence[Example],
+    *,
+    season: int,
+    champions: Mapping[int, Mapping[str, str]],
+    leagues: Mapping[int, Mapping[str, str]],
+    groups: Mapping[int, frozenset[str]],
+    paths: int,
+) -> dict[str, Any]:
+    """The model fitted on every season before `season`, and its held-out record against the baseline."""
+    late = sorted(e.season for e in finals if e.season >= season)
+    if late:
+        raise ExperimentRefused(f"{late[0]} is not an earlier season than {season}")
+    found = title_week.fit(finals)
+    record = title_week.group_record(finals, groups)
+    model = title_week.make(finals, groups)
+
+    def models(train: Sequence[Example], _: Sequence[Example]) -> list[Model]:
+        return [BASELINE.with_tau(title_week.fit(train).baseline_tau), title_week.make(train, groups)]
+
+    replay = replay_final(
+        finals, [], champions=champions, conference_of=leagues, paths=paths, make=models, groups=groups
+    )
+    return {
+        "model_version": title_week.NAME,
+        "role": title_week.ROLE,
+        "label": title_week.LABEL,
+        "season": season,
+        "trained_on": found.seasons,
+        "issue": sorted({e.issue for e in finals}),
+        "model": _model(model),
+        "fit": {
+            "drop_title": found.drop,
+            "lift_title": found.lift,
+            "tau": found.tau,
+            "log_likelihood": found.log_likelihood,
+            "baseline": {
+                "drop_title": BASELINE.drop_title,
+                "lift_title": 0.0,
+                "tau": found.baseline_tau,
+                "log_likelihood": found.baseline_log_likelihood,
+            },
+            "grid": {"drop_title": list(title_week.DROPS), "lift_title": list(title_week.LIFTS)},
+        },
+        "group": {
+            "kept": record.kept,
+            "won": record.won,
+            "keep": record.keep,
+            "rule": "(kept + 1) / (won + 2) over group leaders that won in title week",
+        },
+        "replay": replay,
+    }
+
+
+def _model(model: Model) -> dict[str, Any]:
+    return {
+        "name": model.name,
+        "drop_regular": model.drop_regular,
+        "drop_title": model.drop_title,
+        "lift_title": model.lift_title,
+        "tau": model.tau,
+        "group_keep": model.group_keep,
+    }
+
+
+def _counts(result: Result, team: str, paths: int) -> dict[str, Any]:
+    out: dict[str, Any] = {
+        "field_paths": result.field.get(team, 0),
+        "p_field": published_probability(result.field.get(team, 0), paths),
+        "route_paths": dict(sorted(result.routes.get(team, {}).items())),
+    }
+    cond = result.conditionals.get(team)
+    if cond is not None:
+        out |= {
+            "game_id": cond.game_id,
+            "win_paths": cond.win_paths,
+            "lose_paths": cond.lose_paths,
+            "field_if_win": cond.field_if_win,
+            "field_if_lose": cond.field_if_lose,
+        }
+    return out
+
+
+def compare(
+    doc: Mapping[str, Any],
+    sha256: str,
+    conference_of: Mapping[str, str],
+    title_wins: Mapping[str, int],
+    model: Model,
+) -> dict[str, Any]:
+    """Baseline and challenger on the edition's own paths. Refuses unless the baseline is reproduced."""
+    section = doc.get("final_field") or {}
+    if section.get("kind") != "final" or section.get("model") != "baseline":
+        raise ExperimentRefused(
+            "the challenger is fitted on the final list seen from the last weekly list only"
+        )
+    forecast, season, n = section["forecast"], int(doc["season"]), int(section["paths"])
+    rows = sorted(doc["forecasts"]["baseline2"]["rows"], key=lambda row: int(row["initial"]))
+    initial = [str(row["team_id"]) for row in rows]
+    names = {str(row["team_id"]): str(row["name"]) for row in rows}
+    rules = load_rules(season)
+    listed = [Game(g["game_id"], g["home_id"], g["away_id"], float(g["p_home"])) for g in forecast["games"]]
+    group = frozenset(team for team in initial if conference_of.get(team) in rules.group)
+    setup = Setup(
+        season,
+        initial,
+        conference_of,
+        {str(row["team_id"]): bool(row["cfp_eligible"]) for row in rows},
+        {},
+        {str(row["team_id"]): int(row["losses"]) for row in rows if row["losses"]},
+        dict(forecast["champions_decided"]),
+        {g["game_id"]: g["title_for"] for g in forecast["games"] if g.get("title_for")},
+        frozenset(g["game_id"] for g in forecast["games"] if g["title_week"]),
+        dict(title_wins),
+        group,
+    )
+    seeds = {"games": int(forecast["seeds"]["games"]), "order": int(forecast["seeds"]["order"])}
+    simulated = simulate(listed, n, a=float(section["dependence_a"]), seed=seeds["games"])
+    upcoming = {t["team_id"]: t["next_game"]["game_id"] for t in forecast["teams"] if t.get("next_game")}
+    try:
+        base = run(
+            setup,
+            simulated,
+            rules,
+            BASELINE.with_tau(float(section["tau"])),
+            seed=seeds["order"],
+            next_game=upcoming,
+        )
+        mine = run(setup, simulated, rules, model, seed=seeds["order"], next_game=upcoming)
+    except FieldError as error:
+        raise ExperimentRefused(str(error)) from error
+    published = {t["team_id"]: int(t["field_paths"]) for t in forecast["teams"]}
+    wrong = sorted(t for t in initial if base.field.get(t, 0) != published.get(t, 0))
+    if wrong:
+        raise ExperimentRefused(
+            f"the rebuilt baseline does not reproduce the edition: {names[wrong[0]]} has "
+            f"{base.field.get(wrong[0], 0)} paths against {published.get(wrong[0], 0)} published"
+        )
+    shown = [t for t in initial if base.field.get(t) or mine.field.get(t) or t in mine.conditionals]
+    return {
+        "edition": {"edition_id": doc["edition_id"], "sha256": sha256},
+        "cutoff_utc": doc["cutoff_utc"],
+        "season": season,
+        "model_version": title_week.NAME,
+        "role": title_week.ROLE,
+        "label": title_week.LABEL,
+        "model": _model(model),
+        "baseline": _model(BASELINE.with_tau(float(section["tau"]))),
+        "baseline_reproduced": True,
+        "paths": n,
+        "seeds": seeds,
+        "group_teams": sorted(group),
+        "title_wins": dict(sorted(title_wins.items())),
+        "teams": [
+            {
+                "team_id": team,
+                "name": names[team],
+                "initial": initial.index(team) + 1,
+                "baseline": _counts(base, team, n),
+                "challenger": _counts(mine, team, n),
+            }
+            for team in shown
+        ],
+    }

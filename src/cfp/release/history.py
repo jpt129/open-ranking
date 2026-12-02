@@ -16,6 +16,7 @@ from typing import Any
 import polars as pl
 
 from cfp.common.draw import PHRASE, draw_positions
+from cfp.forecast.baselines import losses_since, wins_since
 from cfp.forecast.cutoffs import ISSUES
 from cfp.forecast.noise_params import Example, release_kind
 from cfp.forecast.pairings import conference_id as conference_key
@@ -73,6 +74,10 @@ def past_examples(
                     problems.append(f"{season} release {number} {issue}: {error}")
                     continue
                 forecasts = built.doc["forecasts"]
+                wins = _wins(lake, built.doc, season)
+                if isinstance(wins, str):
+                    problems.append(f"{season} release {number} {issue}: {wins}")
+                    wins = {}
                 if built.doc["open_points_error"]:
                     problems.append(f"{season} release {number} {issue}: {built.doc['open_points_error']}")
                 out.append(
@@ -91,9 +96,29 @@ def past_examples(
                             if row["losses"]
                         },
                         len(shows),
+                        wins,
                     )
                 )
     return out, problems
+
+
+def _wins(lake: Lake, doc: Mapping[str, Any], season: int) -> dict[str, int] | str:
+    """Wins over the games the issue counted losses in, or why they cannot be told.
+
+    Read from the store as of the issue's cutoff, as the issue read it. If the losses counted the same way
+    are not the issue's own, the wins are not trusted and none are given.
+    """
+    anchor = doc["forecasts"]["baseline2"]["anchor"]
+    rows = doc["forecasts"]["baseline2"]["rows"]
+    if anchor["kind"] != "cfp_release":
+        return {}
+    cutoff = datetime.fromisoformat(doc["cutoff_utc"])
+    games = lake.as_of("games", cutoff, "replay", season=season).frame
+    teams = [row["team_id"] for row in rows]
+    since = datetime.fromisoformat(anchor["since_utc"])
+    if losses_since(games, teams, since=since) != {r["team_id"]: r["losses"] for r in rows if r["losses"]}:
+        return "wins not counted: the losses recounted from the store are not the issue's"
+    return wins_since(games, teams, since=since)
 
 
 def past_champions(

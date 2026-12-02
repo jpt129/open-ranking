@@ -107,18 +107,13 @@ def initial_order(
     return head + sorted((team for team in field if team not in placed), key=key)
 
 
-def losses_since(
+def _results_since(
     games: pl.DataFrame,
     teams: Sequence[str],
-    since: datetime | None = None,
-    since_week: int | None = None,
-) -> dict[str, int]:
-    """Losses by `teams` in final games the anchor could not have counted.
-
-    With a committee release as the anchor, those are games not yet final at its reveal: kickoff later than
-    the reveal minus FINAL_LAG (4.5 hours, the same lag used to date results). With an AP poll as the anchor
-    they are games in weeks from `since_week`. Games between two teams outside `teams` are ignored.
-    """
+    since: datetime | None,
+    since_week: int | None,
+) -> tuple[dict[str, int], dict[str, int]]:
+    """(wins, losses) by `teams` in final games the anchor could not have counted."""
     field = set(teams)
     finals = games.filter(
         (pl.col("status") == "final") & (pl.col("home_id").is_in(teams) | pl.col("away_id").is_in(teams))
@@ -131,17 +126,45 @@ def losses_since(
         if finals["week"].null_count():
             raise ValueError("a final game has no week")
         finals = finals.filter(pl.col("week") >= since_week)
-    out: dict[str, int] = {}
+    won: dict[str, int] = {}
+    lost: dict[str, int] = {}
     for row in finals.iter_rows(named=True):
         home, away = row["home_pts"], row["away_pts"]
         if home is None or away is None:
             raise ValueError(f"{row['game_id']}: final with no score")
         if home == away:
             raise ValueError(f"{row['game_id']}: a {home}-{away} tie is not a result")
-        loser = row["away_id"] if home > away else row["home_id"]
+        winner, loser = (row["home_id"], row["away_id"]) if home > away else (row["away_id"], row["home_id"])
         if loser in field:
-            out[loser] = out.get(loser, 0) + 1
-    return out
+            lost[loser] = lost.get(loser, 0) + 1
+        if winner in field:
+            won[winner] = won.get(winner, 0) + 1
+    return won, lost
+
+
+def losses_since(
+    games: pl.DataFrame,
+    teams: Sequence[str],
+    since: datetime | None = None,
+    since_week: int | None = None,
+) -> dict[str, int]:
+    """Losses by `teams` in final games the anchor could not have counted.
+
+    With a committee release as the anchor, those are games not yet final at its reveal: kickoff later than
+    the reveal minus FINAL_LAG (4.5 hours, the same lag used to date results). With an AP poll as the anchor
+    they are games in weeks from `since_week`. Games between two teams outside `teams` are ignored.
+    """
+    return _results_since(games, teams, since, since_week)[1]
+
+
+def wins_since(
+    games: pl.DataFrame,
+    teams: Sequence[str],
+    since: datetime | None = None,
+    since_week: int | None = None,
+) -> dict[str, int]:
+    """Wins by `teams` over the same games as `losses_since`. No baseline reads this; a labelled model may."""
+    return _results_since(games, teams, since, since_week)[0]
 
 
 def baseline2(initial: Sequence[str], losses: Mapping[str, int], step: float = LOSS_STEP) -> list[Placed]:

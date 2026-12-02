@@ -16,7 +16,7 @@ set. `open_points_on_path` does that recomputation and is kept under test.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 import polars as pl
@@ -39,6 +39,8 @@ class Model:
     drop_regular: float  # places added per loss in a regular week
     drop_title: float  # places added per loss in title week
     tau: float  # rank-noise temperature for the final list
+    lift_title: float = 0.0  # places a title-week winner moves up (a labelled model; the baseline has none)
+    group_keep: float = 0.0  # share of paths on which `Setup.group_teams` keep their order after results
 
     def with_tau(self, tau: float) -> Model:
         return replace(self, tau=tau)
@@ -58,6 +60,8 @@ class Setup:
     champions: Mapping[str, str]  # conference -> champion already decided
     title_games: Mapping[str, str]  # simulated game id -> conference whose title it decides
     title_week: frozenset[str]  # simulated game ids that fall in title week
+    title_wins: Mapping[str, int] = field(default_factory=dict)  # real wins in title week (labelled models)
+    group_teams: frozenset[str] = frozenset()  # teams whose mutual order `Model.group_keep` can hold
 
 
 @dataclass(frozen=True)
@@ -126,6 +130,8 @@ def run(
         raise ValueError("a recorded seed is needed: a whole number, zero or more")
     if not model.tau > 0:
         raise FieldError(f"the {model.name} model has no fitted temperature")
+    if not 0.0 <= model.group_keep <= 1.0:
+        raise ValueError("the share of paths that hold the group's order must be between 0 and 1")
     _check(setup, paths, rules)
     teams = list(setup.initial)
     index = {team: k for k, team in enumerate(teams)}
@@ -140,13 +146,20 @@ def run(
     for team, count in setup.title_losses.items():
         if team in index:
             base[index[team]] += model.drop_title * count
+    if model.lift_title:
+        for team, count in setup.title_wins.items():
+            if team in index:
+                base[index[team]] -= model.lift_title * count
     adjusted = np.tile(base, (n, 1))
     for column, game_id in enumerate(paths.game_ids):
-        drop = model.drop_title if game_id in setup.title_week else model.drop_regular
+        in_title_week = game_id in setup.title_week
+        drop = model.drop_title if in_title_week else model.drop_regular
         won = paths.home_won[:, column]
         for team, lost in ((home_ids[column], ~won), (away_ids[column], won)):
             if team in index:
                 adjusted[lost, index[team]] += drop
+                if in_title_week and model.lift_title:
+                    adjusted[~lost, index[team]] -= model.lift_title
     # place after the drops: by adjusted position, then starting order (a stable sort keeps that order)
     by_place = np.argsort(adjusted, axis=1, kind="stable")
     place = np.empty_like(by_place)
@@ -155,6 +168,16 @@ def run(
     rng = np.random.default_rng(seed)
     keys = -place / model.tau + rng.gumbel(size=(n, size))
     sampled = np.argsort(-keys, axis=1, kind="stable")
+    if model.group_keep > 0 and setup.group_teams:
+        # On a share of the paths the group's teams keep the order the results left them in: the places
+        # the draw gave the group are refilled in that order. Its own generator, so the draw above is
+        # the baseline's draw; teams outside the group never move.
+        grouped = np.array([team in setup.group_teams for team in teams], dtype=bool)
+        hold = np.random.default_rng([seed, 1]).random(n) < model.group_keep
+        for row in np.flatnonzero(hold):
+            slots = grouped[sampled[row]]
+            members = sampled[row][slots]
+            sampled[row][slots] = members[np.argsort(place[row, members], kind="stable")]
 
     field: dict[str, int] = {}
     bye: dict[str, int] = {}

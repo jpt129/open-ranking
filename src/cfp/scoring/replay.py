@@ -213,11 +213,14 @@ def replay_final(
     conference_of: Mapping[int, Mapping[str, str]],
     paths: int = PATHS,
     make: Callable[[Sequence[Example], Sequence[Example]], list[Model]] = pilot_models,
+    groups: Mapping[int, frozenset[str]] | None = None,
 ) -> dict[str, Any]:
     """Held-out field scores on each Selection Day after 2016, and what the promotion rule says of each model.
 
     `finals` and `weekly` are one cutoff's examples. With every game played, a path differs only in the
     committee's order. The bubble cohort is the baseline's, and every model is scored on the same teams.
+    `groups` names, by season, the teams whose mutual order a labelled model may hold; the baseline and the
+    pilot candidates do not read it or an example's wins.
     """
     by_season = {e.season: e for e in finals if e.kind == "final"}
     if len(by_season) != sum(1 for e in finals if e.kind == "final"):
@@ -250,7 +253,17 @@ def replay_final(
         )
         cohort = bubble_cohort(base_order, base_order[last])
         setup = Setup(
-            held, list(example.initial), leagues, {}, {}, dict(example.losses), won, {}, frozenset()
+            held,
+            list(example.initial),
+            leagues,
+            {},
+            {},
+            dict(example.losses),
+            won,
+            {},
+            frozenset(),
+            dict(example.wins),
+            (groups or {}).get(held, frozenset()),
         )
         tag = f"{held}|{example.issue}|{paths}"  # no model name: every model sees the same draws
         drawn = simulate([], paths, a=0.0, seed=_label_seed(f"replay-final|paths|{tag}"))
@@ -283,7 +296,11 @@ def replay_final(
                 "drop_title": model.drop_title,
                 "tau": model.tau,
                 "order_seed": result.order_seed,
-            }
+            } | (
+                {"lift_title": model.lift_title, "group_keep": model.group_keep}
+                if model.lift_title or model.group_keep
+                else {}
+            )
         seasons[str(held)] = {
             "trained_on": list(train_seasons),
             "field": sorted(actual),
