@@ -43,9 +43,10 @@ LABEL2: Final = (
     "challenger, not promoted: built on 2 Dec 2026 after the first challenger, with 2014-2025, the 2026 "
     "forecasts and the 1 Dec list in view, and after a bookmaker's price for one team was quoted in "
     "conversation (no price is read and no setting was chosen from one); the referee's review of the first "
-    "challenger applies and this one has had none of its own; the open-points term added nothing on "
-    "seasons left out; the six-conference group rule is not tested by the replay; test not blind; an "
-    "unpublished experiment on a branch, 2026 is one season, a pilot."
+    "challenger applies and this one has had none of its own; the open-points term added nothing to the "
+    "fit of who passes a loser on seasons left out, though the replayed field score is better with it; "
+    "the six-conference group rule is not tested by the replay; test not blind; an unpublished experiment "
+    "on a branch, 2026 is one season, a pilot."
 )
 RANKED: Final = 25
 DROPS: Final = tuple(x / 2 for x in range(21))  # 0 to 10 places per title-week loss, in halves
