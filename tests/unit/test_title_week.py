@@ -574,3 +574,134 @@ def test_the_command_fits_c2_from_examples_that_carry_open_points(
     assert not (out / "title_week_2022.c1.json").exists()  # each version has its own file
     assert cli.main([*head, "--out", str(out), "--fit", "--version", "c2"]) == 1
     assert "written once" in capsys.readouterr().err
+
+
+# --- after the referee's read of c2 (2 Dec 2026): a replay interval, and a test written down first ---
+
+
+def test_the_interval_over_seasons_is_seeded_and_counts_the_seasons_that_improved() -> None:
+    from cfp.release.title_week import season_interval
+
+    base = {str(s): 3.0 for s in range(2017, 2026)}
+    mine = {str(s): 3.0 + (0.5 if s < 2022 else -1.0) for s in range(2017, 2026)}
+    got = season_interval(mine, base, seed=7)
+    assert got["change"] == pytest.approx(5 * 0.5 - 4 * 1.0)
+    assert (got["better_in"], got["seasons"]) == (4, 9)
+    low, high = got["interval95"]
+    assert low < got["change"] < high
+    assert low < 0 < high  # four seasons one way and five the other: the sign is not settled
+    assert got == season_interval(mine, base, seed=7)
+    assert got["seed"] == 7
+    assert got["draws"] == 20_000
+    uneven = {s: v + 0.137 * k * k for k, (s, v) in enumerate(mine.items())}  # sums that do not tie
+    assert (
+        season_interval(uneven, base, seed=8)["interval95"]
+        != season_interval(uneven, base, seed=7)["interval95"]
+    )
+    always = season_interval({s: v - 1.0 for s, v in base.items()}, base, seed=7)
+    assert always["interval95"] == [pytest.approx(-9.0), pytest.approx(-9.0)]
+    assert always["better_in"] == 9
+    with pytest.raises(ValueError, match="same seasons"):
+        season_interval({"2017": 1.0}, base, seed=7)
+
+
+def test_a_places_only_passer_is_fitted_for_the_comparison() -> None:
+    plain = title_week.fit_passer(planted(resume=True), resume=False, won=False)
+    assert plain.won == 0.0
+    assert plain.per_kcp == 0.0
+    assert plain.per_place < -0.3
+    assert plain != title_week.fit_passer(planted(resume=True), resume=False)
+
+
+def test_pairs_are_scored_by_log_loss_and_each_loser_s_fall_is_set_beside_the_models() -> None:
+    past = planted(resume=True)
+    example = past[-1]
+    sure = Passer(0.0, 0.0, 0.0, 0.0)  # one half for every pair
+    got = title_week.pair_score(example, sure)
+    assert got["pairs"] > 0
+    assert got["log_loss_sum"] == pytest.approx(got["pairs"] * math.log(2))
+    fitted = title_week.fit_passer(past[:-1])
+    assert title_week.pair_score(example, fitted)["pairs"] == got["pairs"]  # the same pairs for every model
+    assert title_week.pair_score(example, fitted)["log_loss_sum"] < got["log_loss_sum"]
+    rows = title_week.falls(example, fitted)
+    losers = [t for t in example.initial[:25] if example.losses.get(t)]
+    assert [r["team_id"] for r in rows] == losers
+    drops = title_week.drops(example.initial, example.losses, example.wins, example.resume, fitted)
+    for row in rows:
+        start = list(example.initial).index(row["team_id"]) + 1
+        assert row["start"] == start
+        assert row["predicted"] == pytest.approx(drops[row["team_id"]])
+        if row["team_id"] in example.actual:
+            assert row["fell"] == list(example.actual).index(row["team_id"]) + 1 - start
+        else:
+            assert row["fell"] is None
+            assert row["final"] is None
+
+
+def test_the_c2_fit_file_carries_intervals_and_frozen_passers_and_the_test_needs_a_final_list(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from cfp import cli
+
+    everything = planted(resume=True)
+    leagues = {e.season: dict.fromkeys(TEAMS, "sec") for e in everything}
+    seen: list[list[int]] = []
+
+    def examples(lake: object, data: object, seasons: list[int], *a: object, **k: object) -> object:
+        seen.append(list(seasons))
+        return [e for e in everything if e.season in seasons], []
+
+    monkeypatch.setattr("cfp.release.history.past_examples", examples)
+    monkeypatch.setattr("cfp.release.history.past_champions", lambda *a, **k: ({}, leagues, []))
+    monkeypatch.setattr("cfp.open_ranking.frozen.load_frozen", lambda *a, **k: None)
+    out = tmp_path / "experiments"
+    head = ["--lake", str(tmp_path / "lake"), "--data", "data", "forecast", "title-week", "--season", "2022"]
+    tail = ["--out", str(out), "--version", "c2"]
+    assert cli.main([*head, *tail, "--score-pairs"]) == 1  # no fit yet
+    assert cli.main([*head, *tail, "--fit", "--paths", "300"]) == 0
+    written = json.loads((out / "title_week_2022.c2.json").read_bytes())
+    assert set(written["replay_intervals"]) == {
+        "title_week_c2 minus baseline",
+        "title_week_c2 minus title_week_c1",
+        "title_week_c2 minus title_week_c2_no_resume",
+        "title_week_c1 minus baseline",
+    }
+    one = written["replay_intervals"]["title_week_c2 minus baseline"]
+    by = written["replay"]["models"]
+    assert one["change"] == pytest.approx(
+        by["title_week_c2"]["log_loss_sum"] - by["baseline"]["log_loss_sum"]
+    )
+    assert one["seed"] == 20261202
+    frozen = written["passer_test"]["passers"]
+    assert set(frozen) == {"c2", "no_open_points", "places_only"}
+    assert frozen["c2"] == written["model"]["passer"]
+    assert frozen["places_only"]["won"] == 0.0
+    assert frozen["places_only"]["per_kcp"] == 0.0
+    capsys.readouterr()
+    assert cli.main([*head, *tail, "--score-pairs"]) == 0
+    assert seen[-1] == [2022]
+    scored = json.loads((out / "passer_test_2022.c2.json").read_bytes())
+    assert scored["fit_sha256"] == (out / "title_week_2022.c2.sha256").read_text().split()[0]
+    final = next(e for e in everything if e.season == 2022)
+    for name, passer in frozen.items():
+        want = title_week.pair_score(final, Passer(**passer))
+        assert scored["scores"][name] == want
+    assert scored["differences"]["c2 minus no_open_points"] == pytest.approx(
+        scored["scores"]["c2"]["log_loss_sum"] - scored["scores"]["no_open_points"]["log_loss_sum"]
+    )
+    assert scored["differences"]["c2 minus places_only"] == pytest.approx(
+        scored["scores"]["c2"]["log_loss_sum"] - scored["scores"]["places_only"]["log_loss_sum"]
+    )
+    assert {r["team_id"] for r in scored["losers"]} == {t for t in TEAMS[:25] if final.losses.get(t)}
+    assert all({"c2", "c1_fixed", "baseline_fixed", "fell"} <= set(r) for r in scored["losers"])
+    assert cli.main([*head, *tail, "--score-pairs"]) == 1  # written once
+    assert "written once" in capsys.readouterr().err
+    # before the committee's final list exists there is nothing to score, and nothing is written
+    monkeypatch.setattr("cfp.release.history.past_examples", lambda *a, **k: ([], ["2023: no final list"]))
+    head[-1] = "2023"
+    later = (json.dumps(written | {"season": 2023}, indent=1, sort_keys=True) + "\n").encode()
+    (out / "title_week_2023.c2.json").write_bytes(later)
+    (out / "title_week_2023.c2.sha256").write_text(hashlib.sha256(later).hexdigest() + "\n")
+    assert cli.main([*head, *tail, "--score-pairs"]) == 1
+    assert "nothing to score" in capsys.readouterr().err
+    assert not (out / "passer_test_2023.c2.json").exists()

@@ -10,10 +10,12 @@ from __future__ import annotations
 
 import dataclasses
 from collections.abc import Mapping, Sequence
-from typing import Any
+from typing import Any, Final
+
+import numpy as np
 
 from cfp.forecast import title_week
-from cfp.forecast.final_field import BASELINE, FieldError, Model, Result, Setup, run
+from cfp.forecast.final_field import BASELINE, FieldError, Model, Passer, Result, Setup, run
 from cfp.forecast.noise_params import Example
 from cfp.forecast.pairings import conference_id
 from cfp.forecast.rank_noise import published_probability
@@ -21,9 +23,59 @@ from cfp.forecast.simulator import Game, simulate
 from cfp.rules.engine import load_rules
 from cfp.scoring.replay import replay_final
 
+INTERVAL_SEED: Final = 20261202
+INTERVAL_DRAWS: Final = 20_000
+
 
 class ExperimentRefused(ValueError):
     """The experiment cannot be run on this edition."""
+
+
+def season_interval(
+    mine: Mapping[str, float], base: Mapping[str, float], *, seed: int, draws: int = INTERVAL_DRAWS
+) -> dict[str, Any]:
+    """The change in a summed score, `mine` minus `base`, with a seeded bootstrap over seasons.
+
+    Seasons are drawn with replacement, as many as there are, and each draw's differences are summed. The
+    interval is the 2.5th to 97.5th percentile of those sums. With nine seasons it is a rough guide to
+    whether the sign is settled, not a test.
+    """
+    if set(mine) != set(base) or not mine:
+        raise ValueError("the two models must be scored on the same seasons")
+    seasons = sorted(mine)
+    differences = np.array([mine[s] - base[s] for s in seasons], dtype=np.float64)
+    picks = np.random.default_rng(seed).integers(0, len(seasons), size=(draws, len(seasons)))
+    low, high = np.percentile(differences[picks].sum(axis=1), [2.5, 97.5])
+    return {
+        "change": float(differences.sum()),
+        "better_in": int((differences < 0).sum()),
+        "seasons": len(seasons),
+        "by_season": {s: float(d) for s, d in zip(seasons, differences, strict=True)},
+        "interval95": [float(low), float(high)],
+        "seed": seed,
+        "draws": draws,
+    }
+
+
+def passer_test(example: Example, fitted: Mapping[str, Any], *, c1_drop: float | None) -> dict[str, Any]:
+    """The test written down before the title games: the frozen passers on one season's final list."""
+    passers = {name: Passer(**values) for name, values in fitted["passer_test"]["passers"].items()}
+    scores = {name: title_week.pair_score(example, passer) for name, passer in passers.items()}
+    losers = [
+        row | {"c2": row.pop("predicted"), "c1_fixed": c1_drop, "baseline_fixed": BASELINE.drop_title}
+        for row in title_week.falls(example, passers["c2"])
+    ]
+    return {
+        "season": example.season,
+        "issue": example.issue,
+        "scores": scores,
+        "differences": {
+            f"c2 minus {other}": float(scores["c2"]["log_loss_sum"]) - float(scores[other]["log_loss_sum"])
+            for other in ("no_open_points", "places_only")
+        },
+        "losers": losers,
+        "reading": fitted["passer_test"]["reading"],
+    }
 
 
 def past_groups(
@@ -119,6 +171,14 @@ READING2 = (
 )
 
 
+PASSER_READING = (
+    "Written before the title games. One season, about 25 to 30 pairs: nothing is promoted either way. "
+    "A lower summed log loss for c2 than for places_only supports the win term; no_open_points scoring no "
+    "worse than c2 is a third null for the open-points term; ranked losers in the top 12 falling one "
+    "place or less on average, as in 2024 and 2025, supports an era term for 2027."
+)
+
+
 def _proposal2(
     finals: Sequence[Example],
     season: int,
@@ -160,6 +220,26 @@ def _proposal2(
         },
         "replay": replay,
         "replay_reading": READING2,
+        "replay_intervals": {
+            f"{a} minus {b}": season_interval(
+                replay["models"][a]["by_season"], replay["models"][b]["by_season"], seed=INTERVAL_SEED
+            )
+            for a, b in (
+                (title_week.NAME2, "baseline"),
+                (title_week.NAME2, title_week.NAME),
+                (title_week.NAME2, title_week.NAME2 + "_no_resume"),
+                (title_week.NAME, "baseline"),
+            )
+        },
+        "passer_test": {
+            "passers": {
+                "c2": dataclasses.asdict(model.passer) if model.passer else None,
+                "no_open_points": dataclasses.asdict(bare.passer) if bare.passer else None,
+                "places_only": dataclasses.asdict(title_week.fit_passer(finals, resume=False, won=False)),
+            },
+            "c1_drop": title_week.fit(finals).drop,
+            "reading": PASSER_READING,
+        },
     }
 
 

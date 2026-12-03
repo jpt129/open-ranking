@@ -132,6 +132,12 @@ def build_parser() -> argparse.ArgumentParser:
     tw.add_argument("--fit", action="store_true", help="fit on the seasons before --season and write once")
     tw.add_argument("--edition", help="a forecast edition to run the fitted challenger beside")
     tw.add_argument("--version", choices=("c1", "c2"), default="c1", help="which title-week challenger")
+    tw.add_argument(
+        "--score-pairs",
+        action="store_true",
+        help="after the committee's final list: score the fit file's frozen passers on who passed the "
+        "season's title-week losers, written once",
+    )
     draw = forecast_kinds.add_parser("draw", help="write the season's tiebreak draw to the data directory")
     draw.add_argument("--season", type=int, required=True)
     check = forecast_kinds.add_parser(
@@ -522,6 +528,59 @@ def _forecast_fit_noise(args: argparse.Namespace) -> int:
     return 0
 
 
+def _score_pairs(args: argparse.Namespace, out: Path, fitted: dict, sha256: str) -> int:  # type: ignore[type-arg]
+    """The test written down before the title games, on the season's own final list. Written once."""
+    import hashlib
+    import json
+
+    from cfp.common.timeutil import utc_now
+    from cfp.open_ranking.frozen import load_frozen
+    from cfp.release import history
+    from cfp.release import title_week as runner
+    from cfp.snapshot.data import load_forfeits, load_title_games, load_unplayed
+    from cfp.store.lake import Lake
+
+    target = out / f"passer_test_{args.season}.{args.version}.json"
+    if target.exists():
+        print(f"refused: {target} exists; the test is written once", file=sys.stderr)
+        return 1
+    if "passer_test" not in fitted:
+        print("refused: this fit file froze no passers for the test", file=sys.stderr)
+        return 1
+    data, now = Path(args.data), utc_now()
+    lists = {
+        "title_games": load_title_games(data / "title_games.csv"),
+        "forfeits": load_forfeits(data / "forfeits.csv"),
+        "unplayed": load_unplayed(data / "unplayed_games.csv"),
+    }
+    examples, problems = history.past_examples(
+        Lake(args.lake), data, [args.season], now, frozen=load_frozen(args.frozen, args.season), lists=lists
+    )
+    finals = [e for e in examples if e.kind == "final" and e.issue == "tminus60"]
+    if len(finals) != 1:
+        print(
+            f"refused: the committee's final list for {args.season} is not in the store, so there is "
+            "nothing to score" + ("".join(f"\n  {p}" for p in problems)),
+            file=sys.stderr,
+        )
+        return 1
+    try:
+        document = runner.passer_test(finals[0], fitted, c1_drop=fitted["passer_test"].get("c1_drop"))
+    except ValueError as error:
+        print(f"refused: {error}", file=sys.stderr)
+        return 1
+    document |= {"fit_sha256": sha256, "as_of_utc": now.isoformat(), "code_hash": _code_hash()}
+    document["problems"] = problems
+    body = (json.dumps(document, indent=1, sort_keys=True) + "\n").encode()
+    target.write_bytes(body)
+    target.with_suffix(".sha256").write_text(hashlib.sha256(body).hexdigest() + "\n")
+    print(f"wrote {target}\nsha256 {hashlib.sha256(body).hexdigest()}")
+    for name, got in document["scores"].items():
+        print(f"{name}: log loss {got['log_loss_sum']:.3f} over {got['pairs']} pairs")
+    print("one season: nothing is promoted either way. A person rules.")
+    return 0
+
+
 def _forecast_title_week(args: argparse.Namespace) -> int:
     """Fit the title-week challenger once, or run it beside an edition. Writes only under --out."""
     import hashlib
@@ -544,8 +603,8 @@ def _forecast_title_week(args: argparse.Namespace) -> int:
     if any(part in ("lake", "frozen") for part in out.parts):
         print("refused: --out must be outside the store and the frozen parameters", file=sys.stderr)
         return 1
-    if bool(args.fit) == bool(args.edition):
-        print("refused: give --fit or --edition, one of them", file=sys.stderr)
+    if sum((bool(args.fit), bool(args.edition), bool(args.score_pairs))) != 1:
+        print("refused: give --fit, --edition or --score-pairs, one of them", file=sys.stderr)
         return 1
     file = out / f"title_week_{args.season}.{args.version}.json"
     side = out / f"title_week_{args.season}.{args.version}.sha256"
@@ -626,6 +685,8 @@ def _forecast_title_week(args: argparse.Namespace) -> int:
     if fitted["season"] != args.season:
         print(f"refused: {file} was fitted for {fitted['season']}", file=sys.stderr)
         return 1
+    if args.score_pairs:
+        return _score_pairs(args, out, fitted, hashlib.sha256(body).hexdigest())
     source = Path(args.lake) / "editions" / args.edition / "edition.json"
     if not source.is_file():
         print(f"refused: no edition {args.edition} in the store", file=sys.stderr)

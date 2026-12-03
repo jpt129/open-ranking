@@ -39,14 +39,20 @@ LABEL: Final = (  # the forecasting referee's sentence of 2 Dec 2026, word for w
     "one season, a pilot."
 )
 NAME2: Final = "title_week_c2"
-LABEL2: Final = (
-    "challenger, not promoted: built on 2 Dec 2026 after the first challenger, with 2014-2025, the 2026 "
-    "forecasts and the 1 Dec list in view, and after a bookmaker's price for one team was quoted in "
-    "conversation (no price is read and no setting was chosen from one); the referee's review of the first "
-    "challenger applies and this one has had none of its own; the open-points term added nothing to the "
-    "fit of who passes a loser on seasons left out, though the replayed field score is better with it; "
-    "the six-conference group rule is not tested by the replay; test not blind; an unpublished experiment "
-    "on a branch, 2026 is one season, a pilot."
+LABEL2: Final = (  # the forecasting referee's sentence of 2 Dec 2026 on c2, word for word
+    "challenger, not promoted: VT-14 cannot be said to be met. The rule's arithmetic passes on the "
+    "2017-2025 replay (field log loss 27.75 to 23.57, bubble Brier 0.1054 to 0.0853), but the gain is not "
+    "distinguishable from noise: better than the baseline in 4 of 9 seasons and worse in each of "
+    "2017-2021; seeded bootstrap over seasons, 95% interval for the change -10.4 to +1.5; five "
+    "team-seasons carry all of it; against the first challenger (24.37) the interval is -4.9 to +3.4. "
+    "The form was chosen on 2 Dec 2026 with 2014-2025, the 2026 forecasts and the 1 Dec list in view, and "
+    "after a bookmaker's price for one team was quoted in conversation (no code reads a price; that it "
+    "had no influence on the form cannot be tested); the changes were fitted together. The open-points "
+    "term is kept on John's ruling, not on evidence: it adds nothing to the fit of who passes a loser on "
+    "seasons left out, and its whole gain in the replayed score is one season, 2017. The fit pools the "
+    "four-team seasons with 2024-2025, when top-12 losers fell less than it predicts (six teams). The "
+    "six-conference group rule is not tested by the replay. Refereed once, 2 Dec 2026; test not blind; "
+    "an unpublished experiment on a branch; 2026 is one season, a pilot."
 )
 RANKED: Final = 25
 DROPS: Final = tuple(x / 2 for x in range(21))  # 0 to 10 places per title-week loss, in halves
@@ -212,12 +218,20 @@ def _pairs(example: Example, reach: int, resume: bool) -> list[tuple[float, floa
     return out
 
 
-def fit_passer(examples: Sequence[Example], *, resume: bool = True, reach: int = 8) -> Passer:
-    """Logistic fit, by maximum likelihood from a fixed start, of who passed past title-week losers."""
+def fit_passer(
+    examples: Sequence[Example], *, resume: bool = True, won: bool = True, reach: int = 8
+) -> Passer:
+    """Logistic fit, by maximum likelihood from a fixed start, of who passed past title-week losers.
+
+    `resume=False` leaves out the open-points gap; `won=False` also leaves out whether the team below
+    won, which is the places-only comparison for the test written down before the 2026 title games.
+    """
+    if resume and not won:
+        raise TitleWeekError("a passer with open points and without the win term is not one of the models")
     rows = np.array([row for e in _finals(examples) for row in _pairs(e, reach, resume)], dtype=np.float64)
     if rows.shape[0] < 20:
         raise TitleWeekError("too few title-week losers in these seasons to fit who passes them")
-    columns = [0, 1, 2] if resume else [0, 1]
+    columns = [0, 1, 2] if resume else [0, 1] if won else [0]
     x, y = rows[:, columns], rows[:, 3]
 
     def loss(b: npt.NDArray[np.float64]) -> float:
@@ -228,7 +242,41 @@ def fit_passer(examples: Sequence[Example], *, resume: bool = True, reach: int =
     b = [float(v) for v in found.x]
     if not all(math.isfinite(v) for v in b):
         raise TitleWeekError("the fit of who passes a loser did not settle")
-    return Passer(b[0], b[1], b[2], b[3] if resume else 0.0, reach)
+    return Passer(b[0], b[1], b[2] if won else 0.0, b[3] if resume else 0.0, reach)
+
+
+def pair_score(example: Example, passer: Passer) -> dict[str, float | int]:
+    """Summed log loss of `passer` on who passed this final list's title-week losers.
+
+    The pairs are `_pairs`' own, the ones the passer was fitted on in earlier seasons, so every model is
+    scored on the same pairs whatever it reads.
+    """
+    rows = np.array(_pairs(example, passer.reach, bool(passer.per_kcp)), dtype=np.float64).reshape(-1, 4)
+    z = passer.const + passer.per_place * rows[:, 0] + passer.won * rows[:, 1] + passer.per_kcp * rows[:, 2]
+    return {"pairs": int(rows.shape[0]), "log_loss_sum": float(np.sum(np.logaddexp(0.0, z) - rows[:, 3] * z))}
+
+
+def falls(example: Example, passer: Passer) -> list[dict[str, object]]:
+    """Each title-week loser of the committee's 25: where it started, where it ended, and the model's drop.
+
+    `fell` is places down in the final list (negative if it rose), or None if it left the list.
+    """
+    predicted = drops(example.initial, example.losses, example.wins, example.resume, passer)
+    place = {team: k + 1 for k, team in enumerate(example.actual)}
+    out: list[dict[str, object]] = []
+    for k, team in enumerate(example.initial[:RANKED]):
+        if example.losses.get(team):
+            final = place.get(team)
+            out.append(
+                {
+                    "team_id": team,
+                    "start": k + 1,
+                    "final": final,
+                    "fell": None if final is None else final - (k + 1),
+                    "predicted": predicted[team],
+                }
+            )
+    return out
 
 
 def order2(example: Example, passer: Passer, lift: float) -> list[str]:
