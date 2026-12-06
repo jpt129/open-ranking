@@ -63,16 +63,26 @@ LABEL2: Final = (  # the forecasting referee's sentence of 2 Dec 2026 on c2, wor
     "an unpublished experiment on a branch; 2026 is one season, a pilot."
 )
 NAME3: Final = "title_week_c3"
-LABEL3: Final = (
-    "challenger, not promoted: built on the night of 5 Dec 2026, after eight of the ten 2026 title games "
-    "were played and their results read, and before the committee's final list; its two new terms (the "
-    "margin of a title-week loss, and whether the winner stood above the loser) were picked that night "
-    "from five tried on 2014-2025 with those seasons, the 2026 forecasts, the 1 Dec list and the 2026 "
-    "results in view; a bookmaker's price for one team was quoted in conversation earlier (no code reads "
-    "a price); the referee's findings on the second challenger apply (the gain over the baseline was not "
-    "distinguishable from noise) and this one has had no review of its own; for a game not yet played "
-    "the margin is the past average; the six-conference group rule is not tested by the replay; test not "
-    "blind; an unpublished experiment on a branch; 2026 is one season, a pilot."
+LABEL3: Final = (  # the forecasting referee's sentence of 5 Dec 2026 on c3, word for word
+    "challenger, not promoted: VT-14 cannot be said to be met. Built on the night of 5 Dec 2026, after "
+    "eight of the ten 2026 title games were played and their results read from news, and before the "
+    "committee's final list. Its two new terms (the margin of a title-week loss, and whether the winner "
+    "stood above the loser) were picked that night from five tried on 2014-2025 and scored on the "
+    "replayed seasons 2017-2025 themselves, with the 2026 forecasts, the 1 Dec list and the 2026 results "
+    "in view, so no figure here is a held-out score. A bookmaker's price for one team was quoted in "
+    "conversation earlier (no code reads a price; that it had no influence on the form cannot be "
+    "tested). The rule's arithmetic passes on the 2017-2025 replay (field log loss 27.75 to 23.87, bubble "
+    "Brier 0.1054 to 0.0857): better than the baseline in 6 of 9 seasons; seeded bootstrap over seasons, "
+    "95% interval for the change -8.5 to -0.3, not corrected for the choice of terms; five team-seasons "
+    "carry more than all of it. It is not shown better than the first challenger (24.37; interval -3.9 to "
+    "+2.4; the same to 0.02 in 2024 and in 2025) or than the margin term alone (23.74; interval -6.3 to "
+    "+6.6). The two terms improve the fit of who passes a loser on seasons left out (pair log loss 127.8 "
+    "to 113.7 over 2017-2025), but the fit was worse with them in 2024 and in 2025, and fitted on those "
+    "two seasons alone (ten losers) both terms change sign: pooling the four-team seasons with 2024-2025 "
+    "is untested. For a game not yet played the margin is the past average; every replayed season has "
+    "all its games played, so that path is not scored. The six-conference group rule is not tested by "
+    "the replay. Refereed once, 5 Dec 2026; test not blind; an unpublished experiment on a branch; 2026 "
+    "is one season, a pilot."
 )
 RANKED: Final = 25
 DROPS: Final = tuple(x / 2 for x in range(21))  # 0 to 10 places per title-week loss, in halves

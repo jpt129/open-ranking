@@ -884,6 +884,23 @@ def test_the_command_fits_c3_with_its_intervals_and_refuses_examples_without_the
     }
     assert f"{title_week.NAME3} minus baseline" in written["replay_intervals"]
     assert f"{title_week.NAME3} minus {title_week.NAME}" in written["replay_intervals"]
+    frozen = written["passer_test"]["passers"]
+    assert set(frozen) == {"c3", "no_open_points"}
+    assert frozen["c3"] == written["model"]["passer"]
+    assert frozen["no_open_points"]["per_margin"] == 0.0
+    assert frozen["no_open_points"]["to_higher"] == 0.0
+    final = next(e for e in planted_how() if e.season == 2022)
+    monkeypatch.setattr("cfp.release.history.past_examples", lambda *a, **k: ([final], []))
+    tail = ["--out", str(out), "--version", "c3", "--score-pairs"]
+    assert cli.main([*head, *tail]) == 0
+    scored = json.loads((out / "passer_test_2022.c3.json").read_bytes())
+    assert scored["scores"]["c3"] == title_week.pair_score(final, Passer(**frozen["c3"]))
+    assert scored["scores"]["c3"]["pairs"] == scored["scores"]["no_open_points"]["pairs"]
+    assert set(scored["differences"]) == {"c3 minus no_open_points"}
+    assert all(
+        {"c3", "no_open_points", "c1_fixed", "baseline_fixed", "fell"} <= set(r) for r in scored["losers"]
+    )
+    monkeypatch.setattr("cfp.release.history.past_examples", lambda *a, **k: (past, []))
     bare = [dataclasses.replace(e, title_loss={}) for e in past]
     monkeypatch.setattr("cfp.release.history.past_examples", lambda *a, **k: (bare, []))
     assert cli.main([*head, "--out", str(tmp_path / "other"), "--fit", "--version", "c3"]) == 1

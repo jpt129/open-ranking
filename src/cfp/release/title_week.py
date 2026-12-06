@@ -61,17 +61,25 @@ def passer_test(example: Example, fitted: Mapping[str, Any], *, c1_drop: float |
     """The test written down before the title games: the frozen passers on one season's final list."""
     passers = {name: Passer(**values) for name, values in fitted["passer_test"]["passers"].items()}
     scores = {name: title_week.pair_score(example, passer) for name, passer in passers.items()}
-    losers = [
-        row | {"c2": row.pop("predicted"), "c1_fixed": c1_drop, "baseline_fixed": BASELINE.drop_title}
-        for row in title_week.falls(example, passers["c2"])
-    ]
+    lead = "c3" if "c3" in passers else "c2"  # the model under test; the others are its comparisons
+    losers = []
+    for row in title_week.falls(example, passers[lead]):
+        row = row | {lead: row.pop("predicted"), "c1_fixed": c1_drop, "baseline_fixed": BASELINE.drop_title}
+        if lead == "c3":  # the twin's own drop beside it, loser by loser
+            twin = {
+                r["team_id"]: r["predicted"] for r in title_week.falls(example, passers["no_open_points"])
+            }
+            row["no_open_points"] = twin[row["team_id"]]
+        losers.append(row)
     return {
         "season": example.season,
         "issue": example.issue,
         "scores": scores,
         "differences": {
-            f"c2 minus {other}": float(scores["c2"]["log_loss_sum"]) - float(scores[other]["log_loss_sum"])
-            for other in ("no_open_points", "places_only")
+            f"{lead} minus {other}": float(scores[lead]["log_loss_sum"])
+            - float(scores[other]["log_loss_sum"])
+            for other in passers
+            if other != lead
         },
         "losers": losers,
         "reading": fitted["passer_test"]["reading"],
@@ -245,6 +253,14 @@ def _proposal2(
     }
 
 
+PASSER_READING3 = (
+    "Written before the committee's final list. One season, about 25 to 30 pairs sharing 5 to 7 losers: "
+    "nothing is promoted either way. c3 minus no_open_points below zero: the first twelve-team season in "
+    "which the two terms help. At or above zero: three of three twelve-team seasons against; drop or "
+    "era-gate both terms for 2027. Named case: a ranked loser by 1 point to a team above it falling 2 "
+    "places or fewer is read for c3's form; 3 or more against."
+)
+
 READING3 = (
     "replay.decisions is the promotion rule's arithmetic only. The model's form was chosen with the "
     "replayed seasons in view, so it is not a held-out test and nothing is promoted; the label governs. "
@@ -298,6 +314,14 @@ def _proposal3(
         },
         "replay": replay,
         "replay_reading": READING3,
+        "passer_test": {
+            "passers": {
+                "c3": dataclasses.asdict(model.passer) if model.passer else None,
+                "no_open_points": dataclasses.asdict(title_week.fit_passer(finals, resume=False)),
+            },
+            "c1_drop": title_week.fit(finals).drop,
+            "reading": PASSER_READING3,
+        },
         "replay_intervals": {
             f"{a} minus {b}": season_interval(by[a]["by_season"], by[b]["by_season"], seed=INTERVAL_SEED)
             for a, b in [
