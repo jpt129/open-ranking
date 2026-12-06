@@ -1,0 +1,727 @@
+{
+ "baseline": {
+  "drop_regular": 5.0,
+  "drop_title": 5.0,
+  "group_keep": 0.0,
+  "lift_title": 0.0,
+  "name": "baseline",
+  "tau": 1.3049099481519915
+ },
+ "baseline_reproduced": true,
+ "code_hash": "5b14060a94789d50fabeab602b74a8de73b2a96e",
+ "cutoff_utc": "2026-12-06T07:00:00+00:00",
+ "edition": {
+  "edition_id": "scw-2026-r06-sun0200-e1",
+  "sha256": "60096c60014bb96bf79fb31c520983d97d79ee5e4359fbed8cadfad4ddd1a467"
+ },
+ "edition_dry_run": false,
+ "fitted": {
+  "file": "title_week_2026.c3.json",
+  "sha256": "039bcd93fa09ea6cc89c87e5592085c6107b9f17590cdc3a3116c057adca91ce"
+ },
+ "group_draw": "numpy default_rng([order seed, 1]).random(paths) < group_keep",
+ "group_teams": [
+  "cfbd-113",
+  "cfbd-151",
+  "cfbd-16",
+  "cfbd-166",
+  "cfbd-167",
+  "cfbd-189",
+  "cfbd-193",
+  "cfbd-195",
+  "cfbd-2005",
+  "cfbd-2006",
+  "cfbd-202",
+  "cfbd-2026",
+  "cfbd-2032",
+  "cfbd-204",
+  "cfbd-2050",
+  "cfbd-2084",
+  "cfbd-21",
+  "cfbd-2117",
+  "cfbd-218",
+  "cfbd-2199",
+  "cfbd-2226",
+  "cfbd-2229",
+  "cfbd-2247",
+  "cfbd-23",
+  "cfbd-2309",
+  "cfbd-2335",
+  "cfbd-2348",
+  "cfbd-235",
+  "cfbd-2393",
+  "cfbd-242",
+  "cfbd-2426",
+  "cfbd-2429",
+  "cfbd-2433",
+  "cfbd-2439",
+  "cfbd-2440",
+  "cfbd-2449",
+  "cfbd-2459",
+  "cfbd-249",
+  "cfbd-2534",
+  "cfbd-256",
+  "cfbd-2572",
+  "cfbd-2623",
+  "cfbd-2636",
+  "cfbd-2638",
+  "cfbd-2649",
+  "cfbd-265",
+  "cfbd-2653",
+  "cfbd-2655",
+  "cfbd-2711",
+  "cfbd-2751",
+  "cfbd-276",
+  "cfbd-278",
+  "cfbd-290",
+  "cfbd-295",
+  "cfbd-309",
+  "cfbd-324",
+  "cfbd-326",
+  "cfbd-328",
+  "cfbd-338",
+  "cfbd-349",
+  "cfbd-36",
+  "cfbd-48",
+  "cfbd-5",
+  "cfbd-55",
+  "cfbd-58",
+  "cfbd-6",
+  "cfbd-62",
+  "cfbd-68",
+  "cfbd-98"
+ ],
+ "label": "challenger, not promoted: VT-14 cannot be said to be met. Built on the night of 5 Dec 2026, after eight of the ten 2026 title games were played and their results read from news, and before the committee's final list. Its two new terms (the margin of a title-week loss, and whether the winner stood above the loser) were picked that night from five tried on 2014-2025 and scored on the replayed seasons 2017-2025 themselves, with the 2026 forecasts, the 1 Dec list and the 2026 results in view, so no figure here is a held-out score. A bookmaker's price for one team was quoted in conversation earlier (no code reads a price; that it had no influence on the form cannot be tested). The rule's arithmetic passes on the 2017-2025 replay (field log loss 27.75 to 23.87, bubble Brier 0.1054 to 0.0857): better than the baseline in 6 of 9 seasons; seeded bootstrap over seasons, 95% interval for the change -8.5 to -0.3, not corrected for the choice of terms; five team-seasons carry more than all of it. It is not shown better than the first challenger (24.37; interval -3.9 to +2.4; the same to 0.02 in 2024 and in 2025) or than the margin term alone (23.74; interval -6.3 to +6.6). The two terms improve the fit of who passes a loser on seasons left out (pair log loss 127.8 to 113.7 over 2017-2025), but the fit was worse with them in 2024 and in 2025, and fitted on those two seasons alone (ten losers) both terms change sign: pooling the four-team seasons with 2024-2025 is untested. For a game not yet played the margin is the past average; every replayed season has all its games played, so that path is not scored. The six-conference group rule is not tested by the replay. Refereed once, 5 Dec 2026; test not blind; an unpublished experiment on a branch; 2026 is one season, a pilot.",
+ "model": {
+  "drop_regular": 5.0,
+  "drop_title": 0.0,
+  "group_keep": 0.9230769230769231,
+  "lift_title": 1.5,
+  "name": "title_week_c3",
+  "passer": {
+   "const": 2.301143561623149,
+   "margin_unknown": 2.0775510204081633,
+   "per_kcp": 0.0,
+   "per_margin": 0.5668953266504089,
+   "per_place": -0.8995325347416929,
+   "reach": 8,
+   "to_higher": -1.9768892854821378,
+   "won": 1.9727492884059985
+  },
+  "tau": 1.2388579263575434
+ },
+ "model_version": "title_week_c3",
+ "paths": 10000,
+ "role": "candidate, not the headline",
+ "run_utc": "2026-12-06T16:46:31.335162+00:00",
+ "season": 2026,
+ "seeds": {
+  "games": 100459305915348,
+  "order": 280495673291043
+ },
+ "teams": [
+  {
+   "baseline": {
+    "field_paths": 10000,
+    "p_field": 0.99995,
+    "route_paths": {
+     "automatic": 10000
+    }
+   },
+   "challenger": {
+    "field_paths": 10000,
+    "p_field": 0.99995,
+    "route_paths": {
+     "automatic": 10000
+    }
+   },
+   "initial": 1,
+   "name": "Georgia",
+   "team_id": "cfbd-61"
+  },
+  {
+   "baseline": {
+    "field_paths": 10000,
+    "p_field": 0.99995,
+    "route_paths": {
+     "automatic": 10000
+    }
+   },
+   "challenger": {
+    "field_paths": 10000,
+    "p_field": 0.99995,
+    "route_paths": {
+     "automatic": 10000
+    }
+   },
+   "initial": 2,
+   "name": "Utah",
+   "team_id": "cfbd-254"
+  },
+  {
+   "baseline": {
+    "field_paths": 10000,
+    "p_field": 0.99995,
+    "route_paths": {
+     "at_large": 10000
+    }
+   },
+   "challenger": {
+    "field_paths": 10000,
+    "p_field": 0.99995,
+    "route_paths": {
+     "at_large": 10000
+    }
+   },
+   "initial": 3,
+   "name": "Texas",
+   "team_id": "cfbd-251"
+  },
+  {
+   "baseline": {
+    "field_paths": 10000,
+    "p_field": 0.99995,
+    "route_paths": {
+     "at_large": 10000
+    }
+   },
+   "challenger": {
+    "field_paths": 10000,
+    "p_field": 0.99995,
+    "route_paths": {
+     "at_large": 10000
+    }
+   },
+   "initial": 4,
+   "name": "Notre Dame",
+   "team_id": "cfbd-87"
+  },
+  {
+   "baseline": {
+    "field_paths": 10000,
+    "p_field": 0.99995,
+    "route_paths": {
+     "at_large": 10000
+    }
+   },
+   "challenger": {
+    "field_paths": 10000,
+    "p_field": 0.99995,
+    "route_paths": {
+     "at_large": 10000
+    }
+   },
+   "initial": 5,
+   "name": "Tennessee",
+   "team_id": "cfbd-2633"
+  },
+  {
+   "baseline": {
+    "field_paths": 9450,
+    "p_field": 0.945,
+    "route_paths": {
+     "at_large": 9450
+    }
+   },
+   "challenger": {
+    "field_paths": 9951,
+    "p_field": 0.9951,
+    "route_paths": {
+     "at_large": 9951
+    }
+   },
+   "initial": 6,
+   "name": "Miami",
+   "team_id": "cfbd-2390"
+  },
+  {
+   "baseline": {
+    "field_paths": 10000,
+    "p_field": 0.99995,
+    "route_paths": {
+     "automatic": 10000
+    }
+   },
+   "challenger": {
+    "field_paths": 10000,
+    "p_field": 0.99995,
+    "route_paths": {
+     "automatic": 10000
+    }
+   },
+   "initial": 7,
+   "name": "Wake Forest",
+   "team_id": "cfbd-154"
+  },
+  {
+   "baseline": {
+    "field_paths": 9986,
+    "p_field": 0.9986,
+    "route_paths": {
+     "at_large": 9986
+    }
+   },
+   "challenger": {
+    "field_paths": 9994,
+    "p_field": 0.9994,
+    "route_paths": {
+     "at_large": 9994
+    }
+   },
+   "initial": 8,
+   "name": "BYU",
+   "team_id": "cfbd-252"
+  },
+  {
+   "baseline": {
+    "field_paths": 1241,
+    "p_field": 0.1241,
+    "route_paths": {
+     "at_large": 1241
+    }
+   },
+   "challenger": {
+    "field_paths": 6097,
+    "p_field": 0.6097,
+    "route_paths": {
+     "at_large": 6097
+    }
+   },
+   "initial": 9,
+   "name": "Texas Tech",
+   "team_id": "cfbd-2641"
+  },
+  {
+   "baseline": {
+    "field_paths": 9897,
+    "p_field": 0.9897,
+    "route_paths": {
+     "at_large": 9897
+    }
+   },
+   "challenger": {
+    "field_paths": 8601,
+    "p_field": 0.8601,
+    "route_paths": {
+     "at_large": 8601
+    }
+   },
+   "initial": 10,
+   "name": "Iowa",
+   "team_id": "cfbd-2294"
+  },
+  {
+   "baseline": {
+    "field_paths": 10000,
+    "p_field": 0.99995,
+    "route_paths": {
+     "automatic": 10000
+    }
+   },
+   "challenger": {
+    "field_paths": 10000,
+    "p_field": 0.99995,
+    "route_paths": {
+     "automatic": 10000
+    }
+   },
+   "initial": 11,
+   "name": "Indiana",
+   "team_id": "cfbd-84"
+  },
+  {
+   "baseline": {
+    "field_paths": 5517,
+    "p_field": 0.5517,
+    "route_paths": {
+     "at_large": 5517
+    }
+   },
+   "challenger": {
+    "field_paths": 2901,
+    "p_field": 0.2901,
+    "route_paths": {
+     "at_large": 2901
+    }
+   },
+   "initial": 12,
+   "name": "USC",
+   "team_id": "cfbd-30"
+  },
+  {
+   "baseline": {
+    "field_paths": 2784,
+    "p_field": 0.2784,
+    "route_paths": {
+     "at_large": 2784
+    }
+   },
+   "challenger": {
+    "field_paths": 1342,
+    "p_field": 0.1342,
+    "route_paths": {
+     "at_large": 1342
+    }
+   },
+   "initial": 13,
+   "name": "Alabama",
+   "team_id": "cfbd-333"
+  },
+  {
+   "baseline": {
+    "field_paths": 22,
+    "p_field": 0.0022,
+    "route_paths": {
+     "at_large": 22
+    }
+   },
+   "challenger": {
+    "field_paths": 285,
+    "p_field": 0.0285,
+    "route_paths": {
+     "at_large": 285
+    }
+   },
+   "initial": 14,
+   "name": "UCLA",
+   "team_id": "cfbd-26"
+  },
+  {
+   "baseline": {
+    "field_paths": 580,
+    "p_field": 0.058,
+    "route_paths": {
+     "at_large": 580
+    }
+   },
+   "challenger": {
+    "field_paths": 588,
+    "p_field": 0.0588,
+    "route_paths": {
+     "at_large": 588
+    }
+   },
+   "initial": 15,
+   "name": "Oklahoma",
+   "team_id": "cfbd-201"
+  },
+  {
+   "baseline": {
+    "field_paths": 293,
+    "p_field": 0.0293,
+    "route_paths": {
+     "at_large": 293
+    }
+   },
+   "challenger": {
+    "field_paths": 124,
+    "p_field": 0.0124,
+    "route_paths": {
+     "at_large": 124
+    }
+   },
+   "initial": 16,
+   "name": "Arizona",
+   "team_id": "cfbd-12"
+  },
+  {
+   "baseline": {
+    "field_paths": 145,
+    "p_field": 0.0145,
+    "route_paths": {
+     "at_large": 145
+    }
+   },
+   "challenger": {
+    "field_paths": 70,
+    "p_field": 0.007,
+    "route_paths": {
+     "at_large": 70
+    }
+   },
+   "initial": 17,
+   "name": "Oregon",
+   "team_id": "cfbd-2483"
+  },
+  {
+   "baseline": {
+    "field_paths": 60,
+    "p_field": 0.006,
+    "route_paths": {
+     "at_large": 60
+    }
+   },
+   "challenger": {
+    "field_paths": 24,
+    "p_field": 0.0024,
+    "route_paths": {
+     "at_large": 24
+    }
+   },
+   "initial": 18,
+   "name": "Houston",
+   "team_id": "cfbd-248"
+  },
+  {
+   "baseline": {
+    "field_paths": 18,
+    "p_field": 0.0018,
+    "route_paths": {
+     "at_large": 18
+    }
+   },
+   "challenger": {
+    "field_paths": 16,
+    "p_field": 0.0016,
+    "route_paths": {
+     "at_large": 16
+    }
+   },
+   "initial": 19,
+   "name": "Florida",
+   "team_id": "cfbd-57"
+  },
+  {
+   "baseline": {
+    "field_paths": 6,
+    "p_field": 0.0006,
+    "route_paths": {
+     "at_large": 6
+    }
+   },
+   "challenger": {
+    "field_paths": 5,
+    "p_field": 0.0005,
+    "route_paths": {
+     "at_large": 5
+    }
+   },
+   "initial": 20,
+   "name": "Ohio State",
+   "team_id": "cfbd-194"
+  },
+  {
+   "baseline": {
+    "field_paths": 1,
+    "p_field": 0.0001,
+    "route_paths": {
+     "at_large": 1
+    }
+   },
+   "challenger": {
+    "field_paths": 1,
+    "p_field": 0.0001,
+    "route_paths": {
+     "at_large": 1
+    }
+   },
+   "initial": 21,
+   "name": "Ole Miss",
+   "team_id": "cfbd-145"
+  },
+  {
+   "baseline": {
+    "field_paths": 0,
+    "p_field": 5e-05,
+    "route_paths": {}
+   },
+   "challenger": {
+    "field_paths": 1,
+    "p_field": 0.0001,
+    "route_paths": {
+     "at_large": 1
+    }
+   },
+   "initial": 23,
+   "name": "Auburn",
+   "team_id": "cfbd-2"
+  },
+  {
+   "baseline": {
+    "field_paths": 237,
+    "p_field": 0.0237,
+    "route_paths": {
+     "automatic": 237
+    }
+   },
+   "challenger": {
+    "field_paths": 16,
+    "p_field": 0.0016,
+    "route_paths": {
+     "automatic": 16
+    }
+   },
+   "initial": 26,
+   "name": "Liberty",
+   "team_id": "cfbd-2335"
+  },
+  {
+   "baseline": {
+    "field_paths": 5491,
+    "p_field": 0.5491,
+    "route_paths": {
+     "automatic": 5491
+    }
+   },
+   "challenger": {
+    "field_paths": 9654,
+    "p_field": 0.9654,
+    "route_paths": {
+     "automatic": 9654
+    }
+   },
+   "initial": 27,
+   "name": "Boise State",
+   "team_id": "cfbd-68"
+  },
+  {
+   "baseline": {
+    "field_paths": 2507,
+    "p_field": 0.2507,
+    "route_paths": {
+     "automatic": 2507
+    }
+   },
+   "challenger": {
+    "field_paths": 184,
+    "p_field": 0.0184,
+    "route_paths": {
+     "automatic": 184
+    }
+   },
+   "initial": 28,
+   "name": "New Mexico",
+   "team_id": "cfbd-167"
+  },
+  {
+   "baseline": {
+    "field_paths": 1210,
+    "p_field": 0.121,
+    "route_paths": {
+     "automatic": 1210
+    }
+   },
+   "challenger": {
+    "field_paths": 100,
+    "p_field": 0.01,
+    "route_paths": {
+     "automatic": 100
+    }
+   },
+   "initial": 29,
+   "name": "UTSA",
+   "team_id": "cfbd-2636"
+  },
+  {
+   "baseline": {
+    "field_paths": 522,
+    "p_field": 0.0522,
+    "route_paths": {
+     "automatic": 522
+    }
+   },
+   "challenger": {
+    "field_paths": 40,
+    "p_field": 0.004,
+    "route_paths": {
+     "automatic": 40
+    }
+   },
+   "initial": 30,
+   "name": "Toledo",
+   "team_id": "cfbd-2649"
+  },
+  {
+   "baseline": {
+    "field_paths": 3,
+    "p_field": 0.0003,
+    "route_paths": {
+     "automatic": 3
+    }
+   },
+   "challenger": {
+    "field_paths": 5,
+    "p_field": 0.0005,
+    "route_paths": {
+     "automatic": 5
+    }
+   },
+   "initial": 31,
+   "name": "North Dakota State",
+   "team_id": "cfbd-2449"
+  },
+  {
+   "baseline": {
+    "field_paths": 30,
+    "p_field": 0.003,
+    "route_paths": {
+     "automatic": 30
+    }
+   },
+   "challenger": {
+    "field_paths": 1,
+    "p_field": 0.0001,
+    "route_paths": {
+     "automatic": 1
+    }
+   },
+   "initial": 34,
+   "name": "Jacksonville State",
+   "team_id": "cfbd-55"
+  }
+ ],
+ "title_loss": {
+  "cfbd-2084": [
+   1,
+   "cfbd-2649"
+  ],
+  "cfbd-21": [
+   11,
+   "cfbd-68"
+  ],
+  "cfbd-2335": [
+   3,
+   "cfbd-55"
+  ],
+  "cfbd-2348": [
+   24,
+   "cfbd-290"
+  ],
+  "cfbd-2390": [
+   3,
+   "cfbd-154"
+  ],
+  "cfbd-2449": [
+   3,
+   "cfbd-167"
+  ],
+  "cfbd-249": [
+   1,
+   "cfbd-2636"
+  ],
+  "cfbd-251": [
+   17,
+   "cfbd-61"
+  ],
+  "cfbd-26": [
+   10,
+   "cfbd-84"
+  ],
+  "cfbd-2641": [
+   1,
+   "cfbd-254"
+  ]
+ },
+ "title_wins": {
+  "cfbd-154": 1,
+  "cfbd-167": 1,
+  "cfbd-254": 1,
+  "cfbd-2636": 1,
+  "cfbd-2649": 1,
+  "cfbd-290": 1,
+  "cfbd-55": 1,
+  "cfbd-61": 1,
+  "cfbd-68": 1,
+  "cfbd-84": 1
+ }
+}
