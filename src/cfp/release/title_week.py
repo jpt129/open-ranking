@@ -109,6 +109,8 @@ def proposal(
         raise ExperimentRefused(f"{late[0]} is not an earlier season than {season}")
     if version == "c2":
         return _proposal2(finals, season, champions, leagues, groups, paths)
+    if version == "c3":
+        return _proposal3(finals, season, champions, leagues, groups, paths)
     if version != "c1":
         raise ExperimentRefused(f"no title-week challenger is called {version}")
     found = title_week.fit(finals)
@@ -243,6 +245,69 @@ def _proposal2(
     }
 
 
+READING3 = (
+    "replay.decisions is the promotion rule's arithmetic only. The model's form was chosen with the "
+    "replayed seasons in view, so it is not a held-out test and nothing is promoted; the label governs. "
+    "The _margin_only and _to_higher_only models are each new term on its own; title_week_c2_no_resume is "
+    "the same model without either, and title_week_c1 the first challenger, on the same folds and draws. "
+    "No past season's rules give the group a place by its highest-ranked team, so the group rule is not "
+    "tested here."
+)
+
+
+def _proposal3(
+    finals: Sequence[Example],
+    season: int,
+    champions: Mapping[int, Mapping[str, str]],
+    leagues: Mapping[int, Mapping[str, str]],
+    groups: Mapping[int, frozenset[str]],
+    paths: int,
+) -> dict[str, Any]:
+    model = title_week.make3(finals, groups)
+    record = title_week.group_record(finals, groups)
+
+    def models(train: Sequence[Example], _: Sequence[Example]) -> list[Model]:
+        return [
+            BASELINE.with_tau(title_week.fit(train).baseline_tau),
+            title_week.make3(train, groups),
+            title_week.make3(train, groups, higher=False),
+            title_week.make3(train, groups, margin=False),
+            title_week.make2(train, groups, resume=False),
+            title_week.make(train, groups),
+        ]
+
+    replay = replay_final(
+        finals, [], champions=champions, conference_of=leagues, paths=paths, make=models, groups=groups
+    )
+    name, by = title_week.NAME3, replay["models"]
+    others = ("baseline", title_week.NAME, title_week.NAME2 + "_no_resume", name + "_margin_only")
+    return {
+        "model_version": name,
+        "role": title_week.ROLE,
+        "label": title_week.LABEL3,
+        "season": season,
+        "trained_on": sorted(e.season for e in finals),
+        "issue": sorted({e.issue for e in finals}),
+        "model": _model(model),
+        "how": "each ranked loser's latest loss since the last weekly list: margin in points, and the winner",
+        "group": {
+            "kept": record.kept,
+            "won": record.won,
+            "keep": record.keep,
+            "rule": "(kept + 1) / (won + 2) over group leaders that won in title week",
+        },
+        "replay": replay,
+        "replay_reading": READING3,
+        "replay_intervals": {
+            f"{a} minus {b}": season_interval(by[a]["by_season"], by[b]["by_season"], seed=INTERVAL_SEED)
+            for a, b in [
+                *((name, other) for other in (*others, name + "_to_higher_only")),
+                (title_week.NAME, "baseline"),
+            ]
+        },
+    }
+
+
 def _model(model: Model) -> dict[str, Any]:
     if model.passer is not None:
         return _plain(model) | {"passer": dataclasses.asdict(model.passer)}
@@ -287,6 +352,7 @@ def compare(
     *,
     resume: Mapping[str, int] | None = None,
     label: str = title_week.LABEL,
+    title_loss: Mapping[str, tuple[int, str]] | None = None,
 ) -> dict[str, Any]:
     """Baseline and challenger on the edition's own paths. Refuses unless the baseline is reproduced."""
     section = doc.get("final_field") or {}
@@ -314,6 +380,7 @@ def compare(
         dict(title_wins),
         group,
         dict(resume or {}),
+        dict(title_loss or {}),
     )
     seeds = {"games": int(forecast["seeds"]["games"]), "order": int(forecast["seeds"]["order"])}
     simulated = simulate(listed, n, a=float(section["dependence_a"]), seed=seeds["games"])
@@ -353,6 +420,7 @@ def compare(
         "group_draw": "numpy default_rng([order seed, 1]).random(paths) < group_keep",
         "group_teams": sorted(group),
         "title_wins": dict(sorted(title_wins.items())),
+        "title_loss": {team: list(found) for team, found in sorted((title_loss or {}).items())},
         "teams": [
             {
                 "team_id": team,

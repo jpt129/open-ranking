@@ -167,6 +167,32 @@ def wins_since(
     return _results_since(games, teams, since, since_week)[0]
 
 
+def title_losses_since(
+    games: pl.DataFrame, teams: Sequence[str], since: datetime | None = None
+) -> dict[str, tuple[int, str]]:
+    """Each team's latest loss over the same games as `losses_since`: (margin in points, the winner's id).
+
+    No baseline reads this; a labelled model of title week may.
+    """
+    field = set(teams)
+    finals = games.filter(
+        (pl.col("status") == "final") & (pl.col("home_id").is_in(teams) | pl.col("away_id").is_in(teams))
+    )
+    if since is not None:
+        if finals["start_utc"].null_count():
+            raise ValueError("a final game has no kickoff time")
+        finals = finals.filter(pl.col("start_utc") > since - FINAL_LAG)
+    out: dict[str, tuple[int, str]] = {}
+    for row in finals.sort("start_utc", "game_id").iter_rows(named=True):
+        home, away = row["home_pts"], row["away_pts"]
+        if home is None or away is None or home == away:
+            raise ValueError(f"{row['game_id']}: a final needs a score with a winner")
+        winner, loser = (row["home_id"], row["away_id"]) if home > away else (row["away_id"], row["home_id"])
+        if loser in field:
+            out[loser] = (abs(int(home) - int(away)), winner)
+    return out
+
+
 def baseline2(initial: Sequence[str], losses: Mapping[str, int], step: float = LOSS_STEP) -> list[Placed]:
     """Add five places per loss, then sort by adjusted position and starting order.
 

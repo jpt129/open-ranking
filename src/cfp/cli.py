@@ -131,7 +131,7 @@ def build_parser() -> argparse.ArgumentParser:
     tw.add_argument("--out", required=True, help="the experiment's folder, outside the store")
     tw.add_argument("--fit", action="store_true", help="fit on the seasons before --season and write once")
     tw.add_argument("--edition", help="a forecast edition to run the fitted challenger beside")
-    tw.add_argument("--version", choices=("c1", "c2"), default="c1", help="which title-week challenger")
+    tw.add_argument("--version", choices=("c1", "c2", "c3"), default="c1", help="which title-week challenger")
     tw.add_argument(
         "--score-pairs",
         action="store_true",
@@ -590,7 +590,7 @@ def _forecast_title_week(args: argparse.Namespace) -> int:
     import polars as pl
 
     from cfp.common.timeutil import utc_now
-    from cfp.forecast.baselines import wins_since
+    from cfp.forecast.baselines import title_losses_since, wins_since
     from cfp.forecast.final_field import Model, Passer
     from cfp.identity.build import load_groups
     from cfp.open_ranking.frozen import load_frozen
@@ -742,9 +742,19 @@ def _forecast_title_week(args: argparse.Namespace) -> int:
         resume = dict(
             open_points_feature(view, args.season, load_frozen(args.frozen, args.season), lists).points
         )
+    how: dict[str, tuple[int, str]] = {}
+    if passer is not None and (passer.per_margin or passer.to_higher):
+        how = title_losses_since(games, teams, since=datetime.fromisoformat(anchor["since_utc"]))
     try:
         result = runner.compare(
-            doc, hashlib.sha256(raw).hexdigest(), league, wins, model, resume=resume, label=fitted["label"]
+            doc,
+            hashlib.sha256(raw).hexdigest(),
+            league,
+            wins,
+            model,
+            resume=resume,
+            label=fitted["label"],
+            title_loss=how,
         )
     except runner.ExperimentRefused as error:
         print(f"refused: {error}", file=sys.stderr)

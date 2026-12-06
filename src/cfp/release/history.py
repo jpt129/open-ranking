@@ -16,7 +16,7 @@ from typing import Any
 import polars as pl
 
 from cfp.common.draw import PHRASE, draw_positions
-from cfp.forecast.baselines import losses_since, wins_since
+from cfp.forecast.baselines import losses_since, title_losses_since, wins_since
 from cfp.forecast.cutoffs import ISSUES
 from cfp.forecast.noise_params import Example, release_kind
 from cfp.forecast.observations import open_points_feature
@@ -101,6 +101,7 @@ def past_examples(
                         _resume(lake, built.doc, season, params, lists, problems)
                         if number == len(shows)
                         else {},
+                        _title_loss(lake, built.doc, season) if number == len(shows) and wins else {},
                     )
                 )
     return out, problems
@@ -148,6 +149,18 @@ def _wins(lake: Lake, doc: Mapping[str, Any], season: int) -> dict[str, int] | s
     if losses_since(games, teams, since=since) != {r["team_id"]: r["losses"] for r in rows if r["losses"]}:
         return "wins not counted: the losses recounted from the store are not the issue's"
     return wins_since(games, teams, since=since)
+
+
+def _title_loss(lake: Lake, doc: Mapping[str, Any], season: int) -> dict[str, tuple[int, str]]:
+    """Each team's latest loss over the games the issue counted losses in: (margin, winner).
+
+    Called only where `_wins` found the recounted losses to be the issue's own.
+    """
+    anchor = doc["forecasts"]["baseline2"]["anchor"]
+    cutoff = datetime.fromisoformat(doc["cutoff_utc"])
+    games = lake.as_of("games", cutoff, "replay", season=season).frame
+    teams = [row["team_id"] for row in doc["forecasts"]["baseline2"]["rows"]]
+    return title_losses_since(games, teams, since=datetime.fromisoformat(anchor["since_utc"]))
 
 
 def past_champions(

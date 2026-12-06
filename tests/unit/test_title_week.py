@@ -705,3 +705,186 @@ def test_the_c2_fit_file_carries_intervals_and_frozen_passers_and_the_test_needs
     assert cli.main([*head, *tail, "--score-pairs"]) == 1
     assert "nothing to score" in capsys.readouterr().err
     assert not (out / "passer_test_2023.c2.json").exists()
+
+
+# --- c3 (5 Dec 2026): how a title-week loser lost: the margin, and whether to a team ranked above it ---
+
+HOW = Passer(1.7, -0.7, 2.0, 0.0, per_margin=0.5, to_higher=-1.5, margin_unknown=2.0)
+
+
+def test_title_week_losses_are_read_with_their_margin_and_winner() -> None:
+    from cfp.forecast.baselines import title_losses_since
+
+    played = frame(
+        [
+            ("g1", "A", "B", 34, 33, "2026-12-05T20:00:00"),
+            ("g2", "C", "D", 10, 27, "2026-12-06T01:00:00"),
+            ("g3", "A", "D", 7, 3, "2026-11-28T20:00:00"),  # before the list: not counted
+            ("g4", "X", "C", 20, 3, "2026-12-05T20:00:00"),  # C lost twice: the later loss is the one kept
+        ]
+    )
+    since = datetime(2026, 12, 2, 0, 0, tzinfo=UTC)
+    assert title_losses_since(played, ["A", "B", "C", "D"], since=since) == {"B": (1, "A"), "C": (17, "D")}
+
+
+def test_a_close_loss_to_a_team_ranked_above_costs_fewer_places_than_a_rout_by_one_below() -> None:
+    plain = dataclasses.replace(HOW, per_margin=0.0, to_higher=0.0)
+    lost = {"R09": 1}
+    base = title_week.drops(TEAMS, lost, {}, {}, plain)["R09"]
+    close_up = title_week.drops(TEAMS, lost, {}, {}, HOW, how={"R09": (1, "R02")})["R09"]
+    rout_down = title_week.drops(TEAMS, lost, {}, {}, HOW, how={"R09": (35, "R14")})["R09"]
+    assert close_up < base < rout_down
+    by_hand = sum(1 / (1 + math.exp(-(1.7 - 0.7 * gap + 0.5 * (1 / 7) - 1.5))) for gap in range(1, 9))
+    assert close_up == pytest.approx(by_hand)
+    capped = title_week.drops(TEAMS, lost, {}, {}, HOW, how={"R09": (60, "R14")})["R09"]
+    assert capped == pytest.approx(
+        title_week.drops(TEAMS, lost, {}, {}, HOW, how={"R09": (28, "R14")})["R09"]
+    )
+    with pytest.raises(title_week.TitleWeekError, match="how R09 lost"):
+        title_week.drops(TEAMS, lost, {}, {}, HOW)  # the model needs the game, and none is given
+    assert title_week.drops(TEAMS, lost, {}, {}, plain) == {
+        "R09": base
+    }  # a model without the terms needs none
+
+
+def test_on_a_simulated_path_the_winner_is_known_and_the_margin_is_the_average_one() -> None:
+    paths = simulate(games(), N, a=0.0, seed=4)
+    model = Model("how", 5.0, 0.0, 1e-3, passer=HOW)
+    seen = orders(model, paths)
+    pairing = {g.home_id: g.away_id for g in games()} | {g.away_id: g.home_id for g in games()}
+    for path, order in enumerate(seen[:300]):
+        lost, won, how = {}, {}, {}
+        for game in games():
+            home_won = paths.home_won[path, paths.game_ids.index(game.game_id)]
+            winner, loser = (game.home_id, game.away_id) if home_won else (game.away_id, game.home_id)
+            won[winner], lost[loser] = 1, 1
+            how[loser] = (14, pairing[loser])  # margin_unknown 2.0 is fourteen points
+        drops = title_week.drops(TEAMS, lost, won, {}, HOW, how=how)
+        want = sorted(TEAMS, key=lambda t: (TEAMS.index(t) + 1 + drops.get(t, 0.0), TEAMS.index(t)))
+        assert order == want[:25]
+    # a real title-week loss on the books uses its own margin and winner
+    real = orders(
+        model,
+        simulate([], 50, a=0.0, seed=4),
+        title_losses={"R09": 1},
+        title_loss={"R09": (1, "R02")},
+        champions={c: pair[0] for c, pair in (POWER | GROUP).items()},
+        title_games={},
+        title_week=frozenset(),
+    )
+    drop = title_week.drops(TEAMS, {"R09": 1}, {}, {}, HOW, how={"R09": (1, "R02")})["R09"]
+    want = sorted(TEAMS, key=lambda t: (TEAMS.index(t) + 1 + (drop if t == "R09" else 0.0), TEAMS.index(t)))
+    assert real[0] == want[:25]
+    with pytest.raises(FieldError, match="how R09 lost"):
+        orders(
+            model,
+            simulate([], 50, a=0.0, seed=4),
+            title_losses={"R09": 1},
+            champions={c: pair[0] for c, pair in (POWER | GROUP).items()},
+            title_games={},
+            title_week=frozenset(),
+        )
+
+
+def planted_how() -> list[Example]:
+    rng = np.random.default_rng(5)
+    past = []
+    truth = Passer(1.5, -0.8, 1.8, 0.0, per_margin=0.5, to_higher=-1.5)
+    for season in range(2014, 2026):
+        picked = rng.permutation(22)
+        lost = {TEAMS[int(k)]: 1 for k in picked[:5]}
+        won = {TEAMS[int(k)]: 1 for k in picked[5:10]}
+        how = {}
+        key = {team: float(k + 1) for k, team in enumerate(TEAMS)}
+        for k, team in enumerate(TEAMS[:25]):
+            if team not in lost:
+                continue
+            margin = int(rng.integers(1, 36))
+            winner = TEAMS[int(rng.integers(0, 40))]
+            while winner == team or winner in lost:
+                winner = TEAMS[int(rng.integers(0, 40))]
+            how[team] = (margin, winner)
+            for gap in range(1, 9):
+                other = TEAMS[k + gap]
+                if other in lost:
+                    continue
+                z = truth.const + truth.per_place * gap + truth.won * (other in won)
+                z += truth.per_margin * min(margin, 28) / 7 + truth.to_higher * (TEAMS.index(winner) < k)
+                key[team] += float(rng.random() < 1 / (1 + math.exp(-z)))
+            key[team] += 0.5
+        actual = sorted(TEAMS, key=lambda t: (key[t], TEAMS.index(t)))[:25]
+        past.append(
+            Example(season, 6, "tminus60", "final", TEAMS, TEAMS, actual, TEAMS, lost, 6, won, {}, how)
+        )
+    return past
+
+
+def test_the_c3_fit_finds_the_planted_directions_and_is_replayed_on_earlier_seasons_only() -> None:
+    from cfp.scoring.replay import replay_final
+
+    past = planted_how()
+    fitted = title_week.fit_passer(past, resume=False, how=True)
+    assert fitted.per_margin > 0.1
+    assert fitted.to_higher < -0.5
+    assert fitted.per_kcp == 0.0
+    mean = np.mean([min(m, 28) / 7 for e in past for t, (m, _) in e.title_loss.items() if t in TEAMS[:25]])
+    assert fitted.margin_unknown == pytest.approx(mean)
+    stripped = [dataclasses.replace(e, title_loss={}) for e in past]
+    with pytest.raises(title_week.TitleWeekError, match="how"):
+        title_week.fit_passer(stripped, resume=False, how=True)
+    groups = {e.season: GROUP_TEAMS for e in past}
+    made = title_week.make3(past, groups)
+    assert made.name == title_week.NAME3
+    assert made.passer is not None
+    assert made.passer.to_higher < 0
+    assert made.drop_title == 0.0
+    assert "not promoted" in title_week.LABEL3
+    assert "test not blind" in title_week.LABEL3
+    seen: list[list[int]] = []
+
+    def models(finals: list[Example], weekly: list[Example]) -> list[Model]:
+        seen.append(sorted(e.season for e in finals))
+        return [BASELINE.with_tau(title_week.fit(finals).baseline_tau), title_week.make3(finals, groups)]
+
+    past = past[:8]
+    leagues = {e.season: dict.fromkeys(TEAMS, "sec") for e in past}
+    report = replay_final(  # type: ignore[arg-type]
+        past, [], champions={}, conference_of=leagues, paths=1000, make=models, groups=groups
+    )
+    assert all(max(train) < held for train, held in zip(seen, report["held_out"], strict=True))
+    fold = report["seasons"]["2021"]["models"][title_week.NAME3]
+    assert fold["passer"]["to_higher"] < 0
+    assert report["models"][title_week.NAME3]["n"] == report["models"]["baseline"]["n"]
+
+
+def test_the_command_fits_c3_with_its_intervals_and_refuses_examples_without_the_games(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from cfp import cli
+
+    past = [e for e in planted_how() if e.season < 2022]
+    leagues = {e.season: dict.fromkeys(TEAMS, "sec") for e in past}
+    monkeypatch.setattr("cfp.release.history.past_examples", lambda *a, **k: (past, []))
+    monkeypatch.setattr("cfp.release.history.past_champions", lambda *a, **k: ({}, leagues, []))
+    monkeypatch.setattr("cfp.open_ranking.frozen.load_frozen", lambda *a, **k: None)
+    out = tmp_path / "experiments"
+    head = ["--lake", str(tmp_path / "lake"), "--data", "data", "forecast", "title-week", "--season", "2022"]
+    assert cli.main([*head, "--out", str(out), "--fit", "--version", "c3", "--paths", "300"]) == 0
+    written = json.loads((out / "title_week_2022.c3.json").read_bytes())
+    assert written["model_version"] == title_week.NAME3
+    assert written["label"] == title_week.LABEL3
+    assert written["model"]["passer"]["to_higher"] < 0
+    assert set(written["replay"]["models"]) == {
+        "baseline",
+        title_week.NAME3,
+        title_week.NAME3 + "_margin_only",
+        title_week.NAME3 + "_to_higher_only",
+        title_week.NAME2 + "_no_resume",
+        title_week.NAME,
+    }
+    assert f"{title_week.NAME3} minus baseline" in written["replay_intervals"]
+    assert f"{title_week.NAME3} minus {title_week.NAME}" in written["replay_intervals"]
+    bare = [dataclasses.replace(e, title_loss={}) for e in past]
+    monkeypatch.setattr("cfp.release.history.past_examples", lambda *a, **k: (bare, []))
+    assert cli.main([*head, "--out", str(tmp_path / "other"), "--fit", "--version", "c3"]) == 1
+    assert "how" in capsys.readouterr().err

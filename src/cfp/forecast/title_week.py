@@ -24,7 +24,15 @@ import numpy as np
 import numpy.typing as npt
 from scipy.optimize import minimize
 
-from cfp.forecast.final_field import BASELINE, Model, Passer, passer_drops
+from cfp.forecast.final_field import (
+    BASELINE,
+    MARGIN_CAP,
+    MARGIN_UNIT,
+    Model,
+    Passer,
+    how_term,
+    passer_drops,
+)
 from cfp.forecast.noise_params import Example
 from cfp.forecast.rank_noise import fit_temperature
 
@@ -53,6 +61,18 @@ LABEL2: Final = (  # the forecasting referee's sentence of 2 Dec 2026 on c2, wor
     "four-team seasons with 2024-2025, when top-12 losers fell less than it predicts (six teams). The "
     "six-conference group rule is not tested by the replay. Refereed once, 2 Dec 2026; test not blind; "
     "an unpublished experiment on a branch; 2026 is one season, a pilot."
+)
+NAME3: Final = "title_week_c3"
+LABEL3: Final = (
+    "challenger, not promoted: built on the night of 5 Dec 2026, after eight of the ten 2026 title games "
+    "were played and their results read, and before the committee's final list; its two new terms (the "
+    "margin of a title-week loss, and whether the winner stood above the loser) were picked that night "
+    "from five tried on 2014-2025 with those seasons, the 2026 forecasts, the 1 Dec list and the 2026 "
+    "results in view; a bookmaker's price for one team was quoted in conversation earlier (no code reads "
+    "a price); the referee's findings on the second challenger apply (the gain over the baseline was not "
+    "distinguishable from noise) and this one has had no review of its own; for a game not yet played "
+    "the margin is the past average; the six-conference group rule is not tested by the replay; test not "
+    "blind; an unpublished experiment on a branch; 2026 is one season, a pilot."
 )
 RANKED: Final = 25
 DROPS: Final = tuple(x / 2 for x in range(21))  # 0 to 10 places per title-week loss, in halves
@@ -176,9 +196,14 @@ def drops(
     won: Mapping[str, int],
     resume: Mapping[str, int],
     passer: Passer,
+    how: Mapping[str, tuple[int, str]] | None = None,
 ) -> dict[str, float]:
-    """Places each title-week loser moves down: the field run's own arithmetic, for one set of results."""
+    """Places each title-week loser moves down: the field run's own arithmetic, for one set of results.
+
+    `how` gives each loser's (margin, winner) for a passer that reads them.
+    """
     teams = list(initial)
+    index = {team: k for k, team in enumerate(teams)}
     if passer.per_kcp:
         for k, team in enumerate(teams):
             if lost.get(team):
@@ -188,22 +213,42 @@ def drops(
     points = np.array([resume.get(team, 0) / 1000.0 for team in teams], dtype=np.float64)
     is_lost = np.array([[bool(lost.get(team)) for team in teams]], dtype=bool)
     is_won = np.array([[bool(won.get(team)) for team in teams]], dtype=bool)
-    moved = passer_drops(passer, is_lost, is_won, points)[0]
+    terms = None
+    if passer.per_margin or passer.to_higher:
+        terms = np.zeros((1, len(teams)), dtype=np.float64)
+        for team in teams:
+            if lost.get(team):
+                if how is None or team not in how:
+                    raise TitleWeekError(f"how {team} lost is not given, and this model needs it")
+                margin, winner = how[team]
+                terms[0, index[team]] = how_term(passer, margin, index.get(winner, len(teams)) < index[team])
+    moved = passer_drops(passer, is_lost, is_won, points, terms)[0]
     return {team: float(moved[k]) for k, team in enumerate(teams) if lost.get(team)}
 
 
-def _pairs(example: Example, reach: int, resume: bool) -> list[tuple[float, float, float, float]]:
-    """(places below, it won, open-points gap in thousand cp, it passed) for each loser and team below it.
+def _pairs(
+    example: Example, reach: int, resume: bool, how: bool = False
+) -> list[tuple[float, float, float, float, float, float]]:
+    """One row for each title-week loser and team below it: (places below, it won, open-points gap in
+    thousand cp, the loser's margin in units, the loser lost to a team above it, it passed).
 
     Losers and the teams below are taken from the committee's own 25. A team that also lost is left out,
     and so is a pair with neither team in the final list, whose order nobody saw.
     """
     place = {team: k for k, team in enumerate(example.actual)}
+    start = {team: k for k, team in enumerate(example.initial)}
     head = list(example.initial[:RANKED])
     out = []
     for i, loser in enumerate(head):
         if not example.losses.get(loser):
             continue
+        units = higher = 0.0
+        if how:
+            if loser not in example.title_loss:
+                raise TitleWeekError(f"{example.season}: how {loser} lost is not in the example")
+            margin, winner = example.title_loss[loser]
+            units = min(margin, MARGIN_CAP) / MARGIN_UNIT
+            higher = float(start.get(winner, len(start)) < i)
         for j in range(i + 1, min(i + reach, RANKED - 1) + 1):
             other = head[j]
             if example.losses.get(other) or (loser not in place and other not in place):
@@ -214,35 +259,71 @@ def _pairs(example: Example, reach: int, resume: bool) -> list[tuple[float, floa
                 if loser not in example.resume or other not in example.resume:
                     raise TitleWeekError(f"{example.season}: a ranked team has no open points")
                 gap = (example.resume[other] - example.resume[loser]) / 1000.0
-            out.append((float(j - i), float(bool(example.wins.get(other))), gap, float(passed)))
+            won = float(bool(example.wins.get(other)))
+            out.append((float(j - i), won, gap, units, higher, float(passed)))
     return out
 
 
 def fit_passer(
-    examples: Sequence[Example], *, resume: bool = True, won: bool = True, reach: int = 8
+    examples: Sequence[Example],
+    *,
+    resume: bool = True,
+    won: bool = True,
+    how: bool = False,
+    margin: bool | None = None,
+    higher: bool | None = None,
+    reach: int = 8,
 ) -> Passer:
     """Logistic fit, by maximum likelihood from a fixed start, of who passed past title-week losers.
 
     `resume=False` leaves out the open-points gap; `won=False` also leaves out whether the team below
     won, which is the places-only comparison for the test written down before the 2026 title games.
+    `how=True` adds how the loser lost: its margin and whether the winner stood above it; `margin` and
+    `higher` switch those two on their own.
     """
     if resume and not won:
         raise TitleWeekError("a passer with open points and without the win term is not one of the models")
-    rows = np.array([row for e in _finals(examples) for row in _pairs(e, reach, resume)], dtype=np.float64)
+    margin = how if margin is None else margin
+    higher = how if higher is None else higher
+    finals = _finals(examples)
+    reads_how = margin or higher
+    rows = np.array([row for e in finals for row in _pairs(e, reach, resume, reads_how)], dtype=np.float64)
     if rows.shape[0] < 20:
         raise TitleWeekError("too few title-week losers in these seasons to fit who passes them")
-    columns = [0, 1, 2] if resume else [0, 1] if won else [0]
-    x, y = rows[:, columns], rows[:, 3]
+    columns = [0] + ([1] if won else []) + ([2] if resume else []) + ([3] if margin else [])
+    columns += [4] if higher else []
+    x, y = rows[:, columns], rows[:, 5]
 
     def loss(b: npt.NDArray[np.float64]) -> float:
         z = b[0] + x @ b[1:]
         return float(np.sum(np.logaddexp(0.0, z) - y * z))
 
     found = minimize(loss, np.zeros(len(columns) + 1), method="BFGS")
-    b = [float(v) for v in found.x]
-    if not all(math.isfinite(v) for v in b):
+    if not all(math.isfinite(float(v)) for v in found.x):
         raise TitleWeekError("the fit of who passes a loser did not settle")
-    return Passer(b[0], b[1], b[2] if won else 0.0, b[3] if resume else 0.0, reach)
+    b = dict(zip(columns, (float(v) for v in found.x[1:]), strict=True))
+    unknown = 0.0
+    if margin:  # the average margin of the ranked losers these seasons, for a game not yet played
+        unknown = float(
+            np.mean(
+                [
+                    min(e.title_loss[team][0], MARGIN_CAP) / MARGIN_UNIT
+                    for e in finals
+                    for team in e.initial[:RANKED]
+                    if e.losses.get(team)
+                ]
+            )
+        )
+    return Passer(
+        float(found.x[0]),
+        b[0],
+        b.get(1, 0.0),
+        b.get(2, 0.0),
+        reach,
+        per_margin=b.get(3, 0.0),
+        to_higher=b.get(4, 0.0),
+        margin_unknown=unknown,
+    )
 
 
 def pair_score(example: Example, passer: Passer) -> dict[str, float | int]:
@@ -251,9 +332,12 @@ def pair_score(example: Example, passer: Passer) -> dict[str, float | int]:
     The pairs are `_pairs`' own, the ones the passer was fitted on in earlier seasons, so every model is
     scored on the same pairs whatever it reads.
     """
-    rows = np.array(_pairs(example, passer.reach, bool(passer.per_kcp)), dtype=np.float64).reshape(-1, 4)
+    reads_how = bool(passer.per_margin or passer.to_higher)
+    found = _pairs(example, passer.reach, bool(passer.per_kcp), reads_how)
+    rows = np.array(found, dtype=np.float64).reshape(-1, 6)
     z = passer.const + passer.per_place * rows[:, 0] + passer.won * rows[:, 1] + passer.per_kcp * rows[:, 2]
-    return {"pairs": int(rows.shape[0]), "log_loss_sum": float(np.sum(np.logaddexp(0.0, z) - rows[:, 3] * z))}
+    z = z + passer.per_margin * rows[:, 3] + passer.to_higher * rows[:, 4]
+    return {"pairs": int(rows.shape[0]), "log_loss_sum": float(np.sum(np.logaddexp(0.0, z) - rows[:, 5] * z))}
 
 
 def falls(example: Example, passer: Passer) -> list[dict[str, object]]:
@@ -261,7 +345,9 @@ def falls(example: Example, passer: Passer) -> list[dict[str, object]]:
 
     `fell` is places down in the final list (negative if it rose), or None if it left the list.
     """
-    predicted = drops(example.initial, example.losses, example.wins, example.resume, passer)
+    predicted = drops(
+        example.initial, example.losses, example.wins, example.resume, passer, example.title_loss
+    )
     place = {team: k + 1 for k, team in enumerate(example.actual)}
     out: list[dict[str, object]] = []
     for k, team in enumerate(example.initial[:RANKED]):
@@ -281,7 +367,7 @@ def falls(example: Example, passer: Passer) -> list[dict[str, object]]:
 
 def order2(example: Example, passer: Passer, lift: float) -> list[str]:
     """The starting order after results under c2: losers down by `drops`, winners up by `lift`."""
-    down = drops(example.initial, example.losses, example.wins, example.resume, passer)
+    down = drops(example.initial, example.losses, example.wins, example.resume, passer, example.title_loss)
     keyed = sorted(
         (place + 1 + down.get(team, 0.0) - lift * example.wins.get(team, 0), place, team)
         for place, team in enumerate(example.initial)
@@ -303,6 +389,38 @@ def make2(
     assert best is not None
     return Model(
         NAME2 if resume else f"{NAME2}_no_resume",
+        BASELINE.drop_regular,
+        0.0,
+        best[2],
+        lift_title=best[1],
+        group_keep=group_record(finals, groups).keep,
+        passer=passer,
+    )
+
+
+# --- c3: c2 without open points, plus how the loser lost -------------------------------------------------
+
+
+def make3(
+    train_finals: Sequence[Example],
+    groups: Mapping[int, frozenset[str]],
+    *,
+    margin: bool = True,
+    higher: bool = True,
+) -> Model:
+    """c3 fitted on `train_finals`: places apart, whether the team below won, the loser's margin and
+    whether it lost to a team above it; then the lift and temperature given that. No open points."""
+    finals = _finals(train_finals)
+    passer = fit_passer(finals, resume=False, margin=margin, higher=higher)
+    best: tuple[float, float, float] | None = None
+    for lift in LIFTS:
+        got = fit_temperature([(order2(e, passer, lift), e.actual) for e in finals])
+        if best is None or got.log_likelihood > best[0] + 1e-9:
+            best = (got.log_likelihood, lift, got.tau)
+    assert best is not None
+    name = NAME3 if margin and higher else f"{NAME3}_margin_only" if margin else f"{NAME3}_to_higher_only"
+    return Model(
+        name,
         BASELINE.drop_regular,
         0.0,
         best[2],

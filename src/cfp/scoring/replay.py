@@ -266,6 +266,7 @@ def replay_final(
             dict(example.wins),
             (groups or {}).get(held, frozenset()),
             dict(example.resume),
+            dict(example.title_loss),
         )
         tag = f"{held}|{example.issue}|{paths}"  # no model name: every model sees the same draws
         drawn = simulate([], paths, a=0.0, seed=_label_seed(f"replay-final|paths|{tag}"))

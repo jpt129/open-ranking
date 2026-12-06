@@ -42,6 +42,8 @@ class Example:
     of: int = 0  # releases in the season
     wins: Mapping[str, int] = field(default_factory=dict)  # wins over the same games; no baseline reads it
     resume: Mapping[str, int] = field(default_factory=dict)  # open points (cp) when `initial` was set
+    # a team's latest loss over the same games as `losses`: (margin in points, the winner's id)
+    title_loss: Mapping[str, tuple[int, str]] = field(default_factory=dict)
 
 
 def release_kind(release_no: int, of: int) -> str:

@@ -48,14 +48,33 @@ class Passer:
     won: float
     per_kcp: float  # per thousand centipoints of open points, as of the starting list; 0 leaves them out
     reach: int = 8
+    # how the loser lost (a later labelled model; zero leaves each out). Added to every pair of that loser:
+    per_margin: float = 0.0  # per MARGIN_UNIT points of the losing margin, capped at MARGIN_CAP
+    to_higher: float = 0.0  # if the winner stood above the loser in the starting order
+    margin_unknown: float = 0.0  # the margin, in units, used for a game not yet played: the past average
+
+
+MARGIN_UNIT = 7.0
+MARGIN_CAP = 28
+
+
+def how_term(passer: Passer, margin: int | None, higher: bool) -> float:
+    """What the way a team lost adds to the chance that each team below passes it (on the logit scale)."""
+    units = passer.margin_unknown if margin is None else min(margin, MARGIN_CAP) / MARGIN_UNIT
+    return passer.per_margin * units + passer.to_higher * float(higher)
 
 
 def passer_drops(
-    passer: Passer, lost: Bools, won: Bools, resume: npt.NDArray[np.float64]
+    passer: Passer,
+    lost: Bools,
+    won: Bools,
+    resume: npt.NDArray[np.float64],
+    how: npt.NDArray[np.float64] | None = None,
 ) -> npt.NDArray[np.float64]:
     """Places each team moves down on each path: (paths, teams), zero where the team did not lose.
 
-    `lost` and `won` are (paths, teams) in starting order; `resume` is open points in thousand centipoints.
+    `lost` and `won` are (paths, teams) in starting order; `resume` is open points in thousand centipoints;
+    `how`, if given, is each loser's `how_term` on each path, (paths, teams).
     """
     n, size = lost.shape
     out = np.zeros((n, size), dtype=np.float64)
@@ -64,6 +83,8 @@ def passer_drops(
         for j in range(i + 1, min(i + passer.reach, size - 1) + 1):
             z = passer.const + passer.per_place * (j - i) + passer.won * won[:, j]
             z = z + passer.per_kcp * (resume[j] - resume[i])
+            if how is not None:
+                z = z + how[:, i]
             total += np.where(lost[:, j], 0.0, 1.0 / (1.0 + np.exp(-z)))
         out[:, i] = np.where(lost[:, i], total, 0.0)
     return out
@@ -100,6 +121,8 @@ class Setup:
     title_wins: Mapping[str, int] = field(default_factory=dict)  # real wins in title week (labelled models)
     group_teams: frozenset[str] = frozenset()  # teams whose mutual order `Model.group_keep` can hold
     resume: Mapping[str, int] = field(default_factory=dict)  # open points (cp) as of the starting list
+    # real title-week losses: team -> (margin in points, the winner's id), for a model that reads them
+    title_loss: Mapping[str, tuple[int, str]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -201,9 +224,17 @@ def run(
     if model.passer is not None:
         lost_week = np.zeros((n, size), dtype=bool)
         won_week = np.zeros((n, size), dtype=bool)
+        reads_how = bool(model.passer.per_margin or model.passer.to_higher)
+        how = np.zeros((n, size), dtype=np.float64) if reads_how else None
         for team in setup.title_losses:
             if team in index:
                 lost_week[:, index[team]] = True
+                if how is not None:
+                    if team not in setup.title_loss:
+                        raise FieldError(f"how {team} lost is not given, and the {model.name} model needs it")
+                    margin, winner = setup.title_loss[team]
+                    higher = winner in index and index[winner] < index[team]
+                    how[:, index[team]] = how_term(model.passer, margin, higher)
         for team in setup.title_wins:
             if team in index:
                 won_week[:, index[team]] = True
@@ -215,6 +246,11 @@ def run(
                 if team in index:
                     lost_week[:, index[team]] |= ~team_won
                     won_week[:, index[team]] |= team_won
+                    if how is not None:
+                        other = away_ids[column] if team == home_ids[column] else home_ids[column]
+                        higher = other in index and index[other] < index[team]
+                        # the game is not played: the winner is the path's, the margin is the past average
+                        how[~team_won, index[team]] = how_term(model.passer, None, higher)
         if model.passer.per_kcp:
             reach = model.passer.reach
             for k in np.flatnonzero(lost_week.any(axis=0)):
@@ -222,7 +258,7 @@ def run(
                     if team not in setup.resume:
                         raise FieldError(f"{team} has no open points, and the {model.name} model needs them")
         points = np.array([setup.resume.get(team, 0) / 1000.0 for team in teams], dtype=np.float64)
-        adjusted += passer_drops(model.passer, lost_week, won_week, points)
+        adjusted += passer_drops(model.passer, lost_week, won_week, points, how)
     # place after the drops: by adjusted position, then starting order (a stable sort keeps that order)
     by_place = np.argsort(adjusted, axis=1, kind="stable")
     place = np.empty_like(by_place)
