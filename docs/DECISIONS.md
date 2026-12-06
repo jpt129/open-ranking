@@ -1270,3 +1270,14 @@ John, 5 Dec, after an exploration he asked for ("SOR, margins of losses and othe
 - **Seeded intervals over seasons (seed 20261202):** c3 minus baseline -3.89, better in 6 of 9, -8.52 to -0.29; c3 minus c1 -0.50, 6 of 9, -3.92 to +2.35; c3 minus margin only +0.12, -6.34 to +6.55. Reading: the strong pair-level signal becomes a small, unsettled gain in the field score; c3 is not shown better than c1, and the two new terms are not separable from each other on nine seasons.
 - **Not promoted, not reviewed, least blind of the three.** The label says when it was built and what was in view. The promotion rule's arithmetic says "promote" for every challenger; that arithmetic presupposes a held-out test, which this is not.
 - **2026 runs so far are in `scratch/title-week/whatif-1205/` only:** a private what-if from news results, not an edition and not a score.
+
+## 5 Dec 2026 (late), Track D: c3 after the referee's read (VT-10, VT-14, SC-06)
+
+The forecasting referee read c3 the same night (read only; no authority). Applied on the side branch as for c2 on 3 Dec, so that the check has a public time before the final list.
+
+- **Verdict, in short:** no leak; fit and replay reproduced to the last digit; no promotion claim allowed. No c3 figure is a held-out score, because the two terms were picked using forward scores on the replayed seasons themselves. At pair level the signal is real (permutation over losers, p < 0.001) but all of it is 2017-2022; in 2024 and 2025 the fit was worse with the two terms, and on those two seasons alone (ten losers) both change sign. Field score: not shown better than c1 or than the margin term alone.
+- **The stand-in margin for an unplayed game** moves no field probability by more than 0.7 points on the private what-if (referee's run); the replay never scores that path.
+- **c3's label is now the referee's sentence, word for word** (`title_week.LABEL3`). Its interval figures are the fit file's own; the pair-level and 2024-2025 statements rest on the referee's report and were not recomputed here.
+- **A second c3 fit file, written once:** `experiments/title_week_2026/c3/refereed/title_week_2026.c3.json`, sha256 039bcd93fa09, code `0025883`; the same model and replay as the first (sha256 46c5f036eb0b, kept). It adds the label and two frozen passers: c3 and its twin without the two terms.
+- **The check, written down before the list:** `experiments/title_week_2026/c3/refereed/C3_CHECK_2026.md`, sha256 befdc5db036d. Summed pair log loss, c3 minus the twin, on the 2026 final list; each ranked loser's fall beside each model's drop; the Texas Tech case named with its reading fixed (2 places or fewer for c3's form, 3 or more against). `--score-pairs --version c3` runs it once and refuses today.
+- **How the referee would use them:** c3 as the better description of who passes whom, c1 as the safer number, neither as the headline. The published forecast stays Baseline 2.
