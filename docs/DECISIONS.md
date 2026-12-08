@@ -1342,3 +1342,12 @@ The forecasting referee read c3 the same night (read only; no authority). Applie
 - **Checked afterwards, not part of the rule.** 123 of the 133 four-point bets were at Bovada's recorded closing price; Bovada's record is 4+ points from the other books in 20% of games (DraftKings 6%). Without Bovada the rule makes 15 bets. The store's closing lines carry no true quote time, so whether those prices were on offer at kickoff is unknown; the time-stamped test of 7 Dec found out-of-line moneylines worth about 0.3%. Read as a possible data artefact and a thing to watch live.
 - **Mistake and repair.** The first scoring read no price for the 2026 markets served by the live endpoint (its fields are named differently), leaving 179 games. The reader was fixed and those markets pulled again before the result above; the hashed rule script was not changed.
 - **Boundary.** No price entered a predictor; nothing was placed; settlement was not run.
+
+## 8 Dec 2026 (late night), Track D: the Kalshi rule on time-stamped prices; a finding about recorded Bovada lines (MK-01, RL-10, DS-02)
+
+- **Test.** The one rule that won both seasons in the Kalshi comparison was run again on moneylines stamped five minutes before kickoff (Odds API history, 250 snapshots, 2,500 credits, private store), rule fixed and hashed first. 996 of the same games had stamped prices, about 11 books a game.
+- **Result: did not pass; the rule has nothing to bet.** One bet in two seasons (lost). At 2 points: 7 bets.
+- **Why.** Bovada's stamped price was 4+ points from the other books in 0.4% of games. The moneyline recorded for Bovada in the store's closing lines was 4+ points from the other books in 21% of games and 4+ points from Bovada's own stamped price in 20%. The recorded Bovada line is therefore not a kickoff price.
+- **For Track A (not acted on here).** `lines` rows with provider `Bovada` (2025 and 2026 checked) carry an `as_of_utc` at kickoff but hold a price that is often far from the price on offer then. Anything that treats them as closing prices, or takes a median over providers that includes them, inherits that. I did not check which code in `src/` reads them. My own private tests that used a median of the store's closing lines (spreads and totals as well as moneylines) may be touched; the time-stamped tests are not.
+- **Cost.** Odds API counter: 48,772 of 50,000. About 1,200 left for December, kept for the first-round props and refreshes.
+- **Boundary.** No price entered a predictor; nothing was placed; settlement was not run.
