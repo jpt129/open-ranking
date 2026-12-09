@@ -138,6 +138,12 @@ def world(tmp_path: Path, clock: Clock) -> tuple[Lake, Venues, Path, list[str]]:
         urls.append(url)
         if "KXEMPTY" in url:
             return Response(200, b'{"events": [], "cursor": ""}', {})
+        for series, status in (("KXDONE", "finalized"), ("KXODD", "active")):
+            if series in url and "status=open" in url:
+                return Response(200, b'{"events": [], "cursor": ""}', {})
+            if series in url:  # the same series asked for without the open filter
+                body = {"events": [{"markets": [{"status": status}]}], "cursor": "more"}
+                return Response(200, json.dumps(body).encode(), {})
         if "/candlesticks" in url and REVISED:
             return Response(200, REVISED["path"].read_bytes(), {})
         name = next(v for k, v in bodies.items() if k in url)
@@ -313,3 +319,49 @@ def test_a_revised_candle_is_public_when_we_saw_the_revision(tmp_path: Path) -> 
         pl.col("ts_utc") == first_ts
     )
     assert set(before["bid"].to_list()) == {0.98}
+
+
+def test_a_series_whose_contracts_have_all_settled_is_noted_not_failed(tmp_path: Path) -> None:
+    lake, venues, data, urls = world(tmp_path, Clock(NOW))
+    (data / "market_events.csv").write_text(EVENTS + "kalshi,KXDONE,2026,seed,yes,\n")
+    events = load_events(data / "market_events.csv")
+    report = snapshot(lake, venues, events, data, depth=False)
+    assert (report.closed, report.empty) == (["kalshi:KXDONE"], [])
+    assert report.unmapped == {("kalshi", "Miami (OH)")}  # the fixture's own unlisted name, nothing new
+    report.unmapped.clear()
+    assert report.clean
+    asked = [u for u in urls if "KXDONE" in u]
+    assert len(asked) == 2
+    assert "status=open" in asked[0]
+    assert "status=" not in asked[1]
+    again = history(lake, venues, events, 48)
+    assert (again.closed, again.empty) == (["kalshi:KXDONE"], [])
+
+
+def test_a_series_with_a_live_contract_that_the_open_listing_missed_still_fails(tmp_path: Path) -> None:
+    lake, venues, data, _ = world(tmp_path, Clock(NOW))
+    (data / "market_events.csv").write_text(EVENTS + "kalshi,KXODD,2026,seed,no,\n")
+    report = snapshot(lake, venues, load_events(data / "market_events.csv"), data, depth=False)
+    assert (report.closed, report.empty) == ([], ["kalshi:KXODD"])
+    assert not report.clean
+
+
+def test_a_series_that_never_listed_anything_still_fails(tmp_path: Path) -> None:
+    lake, venues, data, _ = world(tmp_path, Clock(NOW))
+    (data / "market_events.csv").write_text(EVENTS + "kalshi,KXEMPTY,2026,champion,no,\n")
+    report = snapshot(lake, venues, load_events(data / "market_events.csv"), data, depth=False)
+    assert (report.closed, report.empty) == ([], ["kalshi:KXEMPTY"])
+
+
+def test_polymarket_full_names_of_the_2026_field_resolve() -> None:
+    from cfp.ingest.cfp_releases import load_aliases
+
+    aliases = load_aliases(ROOT / "data" / "aliases_polymarket.csv")
+    wanted = {
+        "BYU Cougars": "cfbd-252",
+        "Boise State Broncos": "cfbd-68",
+        "Iowa Hawkeyes": "cfbd-2294",
+        "Tennessee Volunteers": "cfbd-2633",
+        "Wake Forest Demon Deacons": "cfbd-154",
+    }
+    assert {name: aliases.get(name) for name in wanted} == wanted

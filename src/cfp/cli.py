@@ -1989,6 +1989,8 @@ def _markets(args: argparse.Namespace) -> int:
         print(f"history rows: {report.quotes}")
     if report.unmapped:
         print(f"no team for {len(report.unmapped)} names: {sorted(report.unmapped)}")
+    if report.closed:
+        print(f"listed events whose contracts have all settled (not an error): {report.closed}")
     if report.empty:
         print(f"listed events that returned no contract: {report.empty}")
     return 0 if report.clean else 1

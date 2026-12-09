@@ -68,6 +68,7 @@ class Report:
     quotes: int = 0
     unmapped: set[tuple[str, str]] = field(default_factory=set)
     empty: list[str] = field(default_factory=list)  # listed events that returned no contract
+    closed: list[str] = field(default_factory=list)  # listed events whose contracts have all settled
 
     @property
     def clean(self) -> bool:
@@ -100,6 +101,29 @@ def listing(venues: Venues, event: EventRef) -> tuple[Fetched, list[Contract]]:
         return got, readers.kalshi_listing(got.json())
     got = venues.gamma.get("/events", {"id": event.ref})
     return got, readers.polymarket_listing(got.json())
+
+
+SETTLED = frozenset({"closed", "determined", "finalized", "settled"})
+
+
+def _all_settled(venues: Venues, event: EventRef) -> bool:
+    """True when a series with nothing open did list contracts and every one seen has settled.
+
+    Only Kalshi needs the second look: its listing is asked for open contracts, so a finished series
+    comes back empty. Polymarket's listing returns closed contracts itself. The open listing stays the
+    authority on what is live; this reads one page and only tells a finished series from a broken one.
+    """
+    if event.venue != "kalshi":
+        return False
+    params = {"series_ticker": event.ref, "with_nested_markets": "true", "limit": 200}
+    payload = venues.kalshi.get("/events", params).json()
+    statuses = [str(m.get("status")) for e in payload.get("events", []) for m in e.get("markets", [])]
+    return bool(statuses) and all(status in SETTLED for status in statuses)
+
+
+def _note_none(report: Report, venues: Venues, event: EventRef) -> None:
+    name = f"{event.venue}:{event.ref}"
+    (report.closed if _all_settled(venues, event) else report.empty).append(name)
 
 
 def _frame(table: str, rows: list[dict[str, Any]]) -> pl.DataFrame:
@@ -178,7 +202,7 @@ def snapshot(
             if contract.status == "active":  # a closed contract's last listing is not a quote
                 quotes.append(_quote_row(contract, event.season, "top", got.fetched_at, contract.quote, got))
         if not contracts:
-            report.empty.append(f"{event.venue}:{event.ref}")
+            _note_none(report, venues, event)
             continue
         result = upsert(
             lake, "market_catalogue", _frame("market_catalogue", catalogue), got.fetched_at, "observed"
@@ -234,7 +258,7 @@ def history(lake: Lake, venues: Venues, events: Sequence[EventRef], hours: int) 
     for event in (e for e in events if e.depth):
         _, contracts = listing(venues, event)
         if not contracts:
-            report.empty.append(f"{event.venue}:{event.ref}")
+            _note_none(report, venues, event)
         rows: dict[tuple[str, datetime], dict[str, Any]] = {}
         latest: datetime | None = None
         for contract in contracts:
