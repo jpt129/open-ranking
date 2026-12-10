@@ -1376,3 +1376,11 @@ The forecasting referee read c3 the same night (read only; no authority). Applie
 - **Count (private, data already held, rule hashed first).** On 993 games with book moneylines stamped within 20 minutes of kickoff and a Kalshi quote within 30 minutes, both sides could be bought for under 0.995 across Kalshi and the books in 3 games (all 2025, about 1.1% clear) and across the books alone in 8 (about 1.5% clear). At Kalshi alone, never. The usual cost of both sides at the best prices was 1.021 at the books and 1.027 mixing in Kalshi.
 - **Reading.** The desk's live both-sides figure for the first round stays as a watch, not something to expect.
 - **Boundary.** No price entered a predictor; nothing was placed; settlement was not run.
+
+## 10 Dec 2026, Track D: Polymarket's single-game prices against time-stamped book prices (MK-01, RL-10)
+
+- **Test (private, no Odds API credits; Polymarket's public read-only past prices on John's word of 8 Dec).** 1,636 settled moneyline markets listed for the 2026 season; 476 matched FBS games with 3+ book moneylines stamped within 20 minutes of kickoff. Rule written and hashed before any price was pulled; first half of the season for discovery, second for confirmation.
+- **Result: nothing to bet.** Neither four-point rule (buy at Polymarket when the books' fair chance beats its cost; bet the best book price when Polymarket's chance beats it) made a single bet in either half. The mean gap between Polymarket and the books' fair chance was about one point.
+- **Forecast: level.** Log-score difference, Polymarket minus books: -0.0017 ± 0.0028 and +0.0006 ± 0.0022. Against Kalshi: +0.0006 ± 0.0013 and -0.0003 ± 0.0011.
+- **Caution.** The Polymarket fee in the cost is assumed from the listing's taker base fee, not confirmed. With no fee the two-point version made three bets and lost all three.
+- **Boundary.** No price entered a predictor; nothing was placed; settlement was not run.
