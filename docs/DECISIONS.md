@@ -1384,3 +1384,11 @@ The forecasting referee read c3 the same night (read only; no authority). Applie
 - **Forecast: level.** Log-score difference, Polymarket minus books: -0.0017 ± 0.0028 and +0.0006 ± 0.0022. Against Kalshi: +0.0006 ± 0.0013 and -0.0003 ± 0.0011.
 - **Caution.** The Polymarket fee in the cost is assumed from the listing's taker base fee, not confirmed. With no fee the two-point version made three bets and lost all three.
 - **Boundary.** No price entered a predictor; nothing was placed; settlement was not run.
+
+## 10 Dec 2026 (later), Track D: venue prices on reaching the semifinals against the books' own game lines (MK-01, RL-10)
+
+- **What was built (private desk, no credits).** For each of the twelve teams, the chance of reaching the semifinals implied by the books' no-margin lines (the first-round line, then the line already posted for each possible quarterfinal, 3 to 4 books) beside Kalshi's and Polymarket's latest captured bid and ask on "reaches the semifinals". A row is flagged at 3+ points after costs. The rule was written before any gap was looked at. It runs with each desk refresh.
+- **Reading on 10 Dec (book prices 17:30 UTC, venue prices 13:23 UTC).** Eleven teams are in line. One flag: Texas. The books' chain gives 49.7% (89.9% to beat Boise State, then 55.2% against Wake Forest at -135 to -137 with two books); Kalshi quotes 0.56 / 0.57 and Polymarket 0.56 / 0.58. "No" on Texas costs about 45.7% at Kalshi after its fee against 50.3% on the chain. Kalshi's live book at about 18:00 UTC showed roughly 2,700 contracts bid between 0.53 and 0.55.
+- **Status: a disagreement between two markets, not a tested edge.** The quarterfinal line is a look-ahead line from two books. On past title prices the venues came back to the books; at kickoff books and venues agree; nothing tested says which is right a week out. Pairing the "no" with a bet on Texas in the quarterfinal (void if the game is not played) leaves a small loss in two of three outcomes and is not a lock. The same disagreement is behind the earlier Texas title-price lead, read the other way.
+- **Kalshi's field.** Bids add to 4.02 and asks to 4.14 for four places: no lock inside the venue.
+- **Boundary.** No price entered a predictor; nothing was placed; settlement was not run.
