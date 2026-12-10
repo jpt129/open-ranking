@@ -1392,3 +1392,14 @@ The forecasting referee read c3 the same night (read only; no authority). Applie
 - **Status: a disagreement between two markets, not a tested edge.** The quarterfinal line is a look-ahead line from two books. On past title prices the venues came back to the books; at kickoff books and venues agree; nothing tested says which is right a week out. Pairing the "no" with a bet on Texas in the quarterfinal (void if the game is not played) leaves a small loss in two of three outcomes and is not a lock. The same disagreement is behind the earlier Texas title-price lead, read the other way.
 - **Kalshi's field.** Bids add to 4.02 and asks to 4.14 for four places: no lock inside the venue.
 - **Boundary.** No price entered a predictor; nothing was placed; settlement was not run.
+
+## 10 Dec 2026 (evening), Track D: situational spots against the closing spread and total (MK-01, RL-10)
+
+- **What was asked.** John asked for situational looks: cover streaks, home field, travel, similar earlier games, bounce-backs.
+- **What was counted (private desk, one CFBD call for campus locations, no Odds API credits).** 42 spots in two files, each written and hashed before counting: 34 in the first, 8 in the second (its docstring says "seven" and "41", a miscount left in place because the text is hashed). FBS v FBS games with a closing spread and total; discovery 2014-2019, confirmation 2020-2025, 2026 shown only. A game counts only when exactly one side is in the spot.
+- **Bar.** 100+ decided games and a rate two standard errors above 52.38% (a bet at -110), backing the spot or betting against it, in discovery; then the same side again in confirmation.
+- **Result: no spot cleared the bar in discovery, so none could hold.** Cover streaks carry nothing: five straight covers went 130-147 next time out, seven straight 17-27, seven straight and then away 4-10. Bounce-backs, byes, late home underdogs, 1,000-mile and 1,500-mile trips, north-south trips, rematches, last season's loss to the same opponent and common opponents all sit within noise.
+- **Nearest misses, not edges.** The under after a team's three straight overs: 641-543 (54.1%) over twelve seasons, both halves the same way, then 52-60 in 2026. Teams that failed to cover five straight: 128-99. Teams that won but failed to cover twice running: 162-128. With 42 spots and two sides each, a few of this size are expected.
+- **Today's games.** The desk lists each first-round team's record against the number and the spots each game is in. Iowa has covered five straight; Boise State has failed to cover four straight and won without covering twice running; Indiana's last three went over. None of those spots is a tested pattern.
+- **Caution.** Closing numbers from 2023 on are loosely timed in the store (9 Dec entry); that adds noise to the later half.
+- **Boundary.** No price entered a predictor; nothing was placed; settlement was not run.
